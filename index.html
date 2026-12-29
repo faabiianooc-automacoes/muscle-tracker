@@ -79,6 +79,7 @@ dialog::backdrop{background:#0009}
 dialog h2{font-size:1.25rem;margin-bottom:14px}
 .f{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
 .f label{grid-column:span 6;font-size:.88rem;font-weight:600;display:grid;gap:4px;align-content:end;min-width:0}
+.f .leva{display:flex;gap:12px;align-items:center;font-weight:400}.leva input{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--act);margin:0}
 .f .h{grid-column:span 3}.f .q{grid-column:span 2}
 input,select,textarea{width:100%;min-width:0;min-height:46px;border:1px solid var(--edge);border-radius:9px;background:var(--field);padding:9px 11px;font-size:16px;font-weight:400}
 textarea{resize:vertical;min-height:96px}
@@ -365,10 +366,24 @@ const tira=(lista,id)=>()=>{S[lista]=S[lista].filter(x=>x.id!==id)};
 function editaEx(id){
   const e=S.exercicios.find(x=>x.id===id),v=e||{dia,series:'',reps:'',descanso:'',intensidade:'',nome:'',dica:''};
   const viz=e?doDia(e.dia):[],i=viz.indexOf(e);
+  /* os registros apontam para o exercício pelo nome: ao renomear, eles podem ir junto */
+  const de0=v.nome,regs=e?S.registros.filter(r=>r.ex===de0):[],iguais=e?S.exercicios.filter(x=>x!==e&&x.nome===de0):[];let leva;
   const troca=j=>()=>muda(()=>{const a=S.exercicios.indexOf(e),b=S.exercicios.indexOf(viz[j]);[S.exercicios[a],S.exercicios[b]]=[S.exercicios[b],S.exercicios[a]]},'Ordem salva');
   form(e?'Editar exercício':'Novo exercício',[['nome','Exercício',v.nome,{req:1,list:1}],['dia','Dia',v.dia,{op:DIAS,c:'h'}],['series','Séries válidas',v.series,{c:'h',im:'numeric',ph:'3'}],['reps','Repetições',v.reps,{c:'h',ph:'8–12'}],['descanso','Descanso',v.descanso,{c:'h',ph:'60–90 s'}],['intensidade','Intensidade alvo',v.intensidade,{ph:'1–2 RIR'}],['dica','Orientação técnica',v.dica,{t:'area'}]],
-   n=>{dia=n.dia;muda(()=>{e?Object.assign(e,n):S.exercicios.push({id:uid(),...n})},'Exercício salvo')},
+   n=>{dia=n.dia;const q=e&&n.nome!==de0&&leva?.checked?regs.length:0;
+    muda(()=>{e?Object.assign(e,n):S.exercicios.push({id:uid(),...n});if(!q)return;
+     regs.forEach(r=>r.ex=n.nome);iguais.forEach(x=>x.nome=n.nome);if(evoEx===de0)evoEx=n.nome;if(filtro===de0)filtro=n.nome},
+     q?`Exercício salvo com ${q} ${q===1?'registro':'registros'} no novo nome`:'Exercício salvo',q)},
    e?[{l:'Subir',f:troca(i-1),off:i<1},{l:'Descer',f:troca(i+1),off:i>=viz.length-1},{l:'Excluir',c:'d',f:()=>muda(tira('exercicios',id),'Exercício excluído',1)}]:[]);
+  if(regs.length){
+    const nome=$('#dlg form').elements.nome,l=document.createElement('label'),n=regs.length;let junta=null;
+    l.className='leva';l.hidden=true;l.innerHTML='<input type="checkbox"><span></span>';leva=l.firstChild;nome.closest('label').after(l);
+    nome.oninput=()=>{const x=nome.value.trim(),j=S.registros.some(r=>r.ex===x);l.hidden=!x||x===de0;if(l.hidden)return;
+      /* se o novo nome já tem histórico, deve ser outro exercício: só junta se a pessoa marcar */
+      if(j!==junta){junta=j;leva.checked=!j}
+      const dias=[...new Set(iguais.map(y=>y.dia))].join(', '),qt=n===1?'o registro':`os ${n} registros`;
+      l.lastChild.textContent=(j?`Juntar ${qt} de “${de0}” ao histórico de “${x}”`:`Levar ${qt} para o novo nome`)+(dias?` e renomear também em: ${dias}`:'')+(j?'':'. Desmarque se for outro exercício.')};
+  }
   /* ao escolher um exercício que já existe na ficha, completa os campos vazios */
   if(!e){const f=$('#dlg form').elements;f.nome.oninput=()=>{const m=S.exercicios.find(x=>x.nome===f.nome.value);
     if(m)['series','reps','descanso','intensidade','dica'].forEach(k=>{if(!f[k].value)f[k].value=m[k]})}}
