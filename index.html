@@ -22,7 +22,7 @@ button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--
 button{white-space:nowrap}.top button,.log button{flex:none}.log>div,.top h2{min-width:0}.foot:empty{display:none}
 button.p{background:var(--act);border-color:var(--act);color:var(--on)}
 button.t{border-color:transparent;background:none;color:var(--act);padding:8px 10px}
-button.d{color:var(--bad)}
+button.d,button.t.d{color:var(--bad)}
 button:disabled{opacity:.4;cursor:default}
 :focus-visible{outline:3px solid var(--act);outline-offset:2px}
 .w{max-width:760px;margin:auto;padding-left:16px;padding-right:16px}
@@ -55,7 +55,12 @@ h2{font-size:1.35rem;letter-spacing:-.01em}
 .nums .big{font-size:1.02rem}
 .tip{font-size:.92rem;color:var(--mut)}
 .last{font-size:.92rem;margin-top:8px;font-variant-numeric:tabular-nums}
-.act{display:flex;gap:8px;margin-top:12px;justify-content:space-between}
+.act span{white-space:nowrap}
+.pick{border:0;margin:16px 0 0;padding:0;min-width:0}
+.pick legend{font-size:.88rem;font-weight:600;padding:0 0 4px}
+.pick label{display:flex;gap:12px;align-items:center;min-height:46px;border-top:1px solid var(--line);padding:6px 0}
+.pick input{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--act);margin:0}
+.act{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;justify-content:space-between}
 .empty{padding:28px 16px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:14px;margin:16px 0}
 .date{font-weight:700;margin:20px 0 8px}
 .log{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
@@ -155,7 +160,7 @@ function vSemana(){
   ${ex.length?`<ul class="list">${ex.map(e=>{const u=ultimo(e.nome);return `<li class="card"><h3>${esc(e.nome)}</h3>
    <dl class="nums">${[['Séries',e.series],['Repetições',e.reps],['Descanso',e.descanso],['Intensidade',e.intensidade]].map(x=>`<div><dt>${x[0]}</dt><dd>${esc(x[1]||'–')}</dd></div>`).join('')}</dl>
    <p class="tip">${esc(e.dica)}</p>${u?`<p class="last"><b>Último (${dataBR(u.data).slice(0,5)}):</b> ${esc(resumo(u)||'sem números')}</p>`:''}
-   <div class="act"><button class="p" data-a="reg" data-v="${esc(e.id)}">Registrar carga</button><button class="t" data-a="eex" data-v="${esc(e.id)}" aria-label="Editar ${esc(e.nome)}">Editar</button></div></li>`}).join('')}</ul>`:'<p class="empty">Monte o treino deste dia: copie o de outro dia e ajuste, ou adicione os exercícios um a um.</p>'}
+   <div class="act"><button class="p" data-a="reg" data-v="${esc(e.id)}">Registrar</button><span><button class="t" data-a="eex" data-v="${esc(e.id)}" aria-label="Editar ${esc(e.nome)}">Editar</button><button class="t d" data-a="rem" data-v="${esc(e.id)}" aria-label="Remover ${esc(e.nome)}">Remover</button></span></div></li>`}).join('')}</ul>`:'<p class="empty">Monte o treino deste dia: copie o de outro dia e ajuste, ou adicione os exercícios um a um.</p>'}
   <div class="foot"><button class="p" data-a="eex">Adicionar exercício</button><button data-a="cop">Copiar de outro dia</button></div>${ex.length?`<div class="foot"><button class="t d" data-a="limpa">Limpar exercícios do dia</button></div>`:''}`;
 }
 function vRegistro(){
@@ -166,7 +171,7 @@ function vRegistro(){
   (nomes.length?`<select id="fil" aria-label="Filtrar por exercício"><option value="">Todos os exercícios</option>${nomes.map(n=>`<option${n===filtro?' selected':''}>${esc(n)}</option>`).join('')}</select>`+
    ordenados().filter(r=>!filtro||r.ex===filtro).map(r=>{const h=r.data!==ult?`<p class="date">${esc(r.dia)}, ${dataBR(r.data)}</p>`:'';ult=r.data;
    return h+`<div class="card log" style="margin-bottom:8px"><div><h3>${esc(r.ex)}</h3><p>${esc(resumo(r))}</p>${r.obs?`<p class="tip">${esc(r.obs)}</p>`:''}</div><button class="t" data-a="ereg" data-v="${esc(r.id)}" aria-label="Editar registro de ${esc(r.ex)}">Editar</button></div>`}).join('')
-  :'<p class="empty">Nenhuma carga registrada ainda. Toque em “Registrar carga” em um exercício da semana.</p>');
+  :'<p class="empty">Nenhuma carga registrada ainda. Toque em “Registrar” em um exercício da semana.</p>');
 }
 function vGuia(){
   return `<div class="top" style="margin-top:20px"><h2>Progressão e orientações</h2></div><ul class="list">${S.guia.map(g=>`<li class="card"><div class="log"><h3 style="padding-top:10px">${esc(g.tema)}</h3><button class="t" data-a="egui" data-v="${esc(g.id)}" aria-label="Editar ${esc(g.tema)}">Editar</button></div><p>${esc(g.texto)}</p></li>`).join('')}</ul><button data-a="egui">Adicionar orientação</button>`;
@@ -202,8 +207,12 @@ function editaEx(id){
 function copiaDia(){
   const op=DIAS.filter(d=>d!==dia&&doDia(d).length).map(d=>d+(S.dias[d].sessao?': '+S.dias[d].sessao:''));
   if(!op.length){toast('Nenhum outro dia tem exercícios para copiar');return}
-  form('Copiar treino para '+dia,[['de','Copiar de',op[0],{op}]],n=>{const de=n.de.split(':')[0];
-    muda(()=>{S.exercicios.push(...doDia(de).map(e=>({...e,id:uid(),dia})));if(!S.dias[dia].sessao)S.dias[dia].sessao=S.dias[de].sessao},'Treino copiado',1)},[],'Copiar');
+  form('Copiar treino para '+dia,[['de','Copiar de',op[0],{op}]],n=>{const de=n.de.split(':')[0],ids=[...document.querySelectorAll('#dlg .pick input:checked')].map(x=>x.value);
+    muda(()=>{S.exercicios.push(...doDia(de).filter(e=>ids.includes(e.id)).map(e=>({...e,id:uid(),dia})));if(!S.dias[dia].sessao)S.dias[dia].sessao=S.dias[de].sessao},'Treino copiado',1)},[],'Copiar');
+  const fr=$('#dlg form'),cx=document.createElement('fieldset');cx.className='pick';fr.querySelector('.f').after(cx);
+  const lista=()=>{cx.innerHTML='<legend>Desmarque o que não quer copiar</legend>'+doDia(fr.elements.de.value.split(':')[0]).map(e=>`<label><input type="checkbox" value="${esc(e.id)}" checked>${esc(e.nome)}</label>`).join('');conta()};
+  const conta=()=>{const n=cx.querySelectorAll('input:checked').length,b=fr.querySelector('button.p');b.disabled=!n;b.textContent=n?`Copiar ${n} ${n===1?'exercício':'exercícios'}`:'Copiar'};
+  fr.elements.de.onchange=lista;cx.onchange=conta;lista();
 }
 const limpaDia=()=>muda(()=>{S.exercicios=S.exercicios.filter(e=>e.dia!==dia);S.dias[dia].sessao=''},'Exercícios do dia removidos',1);
 function editaReg(id,ex){
@@ -255,7 +264,7 @@ async function excel(){
 }
 const acoes={
   tab:v=>{aba=v;render();scrollTo(0,0)},dia:v=>{dia=v;render();$(`.week [data-v="${v}"]`).focus({preventScroll:true})},
-  edia:editaDia,cop:copiaDia,limpa:limpaDia,eex:editaEx,ereg:v=>editaReg(v),reg:v=>editaReg(null,S.exercicios.find(e=>e.id===v)),egui:editaGuia,menu,
+  edia:editaDia,cop:copiaDia,rem:v=>muda(tira('exercicios',v),'Exercício removido',1),limpa:limpaDia,eex:editaEx,ereg:v=>editaReg(v),reg:v=>editaReg(null,S.exercicios.find(e=>e.id===v)),egui:editaGuia,menu,
   fecha:()=>$('#dlg').close(),
   xls:()=>{$('#dlg').close();excel()},
   bkp:()=>{$('#dlg').close();baixa(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),`backup-treino-${hoje()}.json`)},
