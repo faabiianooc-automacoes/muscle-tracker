@@ -240,15 +240,15 @@ async function sair(){
   if((pend.f||pend.r)&&pronto){$('#dlg').close();toast('Há alterações ainda não enviadas. Conecte-se antes de sair.');return}
   sair_.forEach(f=>f());
   try{await A.signOut(auth);await F.terminate(db);await F.clearIndexedDbPersistence(db)}catch(e){console.warn(e)}
-  try{localStorage.removeItem(KEY+'-migrado')}catch(e){}
+  try{localStorage.removeItem(KEY+'-migrado');localStorage.removeItem(KG)}catch(e){}
   location.reload();
 }
 let tt;
-function toast(t,desfaz){
+function toast(t,desfaz,ms){
   const e=$('#toast');clearTimeout(tt);
   e.innerHTML='<span>'+esc(t)+'</span>'+(desfaz?'<button>Desfazer</button>':'');
   if(desfaz)e.querySelector('button').onclick=()=>{envia(desfaz);S=juntaNuvem();render();toast('Desfeito')};
-  e.hidden=false;tt=setTimeout(()=>e.hidden=true,desfaz?7000:2500);
+  e.hidden=false;tt=setTimeout(()=>e.hidden=true,ms||(desfaz?7000:2500));
 }
 function muda(fn,msg,desfazer){
   const antes=copia(S);fn();const volta=desfazer?difere(S,antes):null;
@@ -320,7 +320,7 @@ function vRegistro(){
   const itens=[...(filtro===SO_CORRIDA?[]:ordenados().filter(r=>!filtro||r.ex===filtro)),...(filtro&&filtro!==SO_CORRIDA?[]:corridasOrd())].sort((a,b)=>b.data.localeCompare(a.data));
   const linhaC=c=>`<div class="card log" style="margin-bottom:8px"><div><h3>${esc(c.titulo||'Corrida')}</h3><p>${esc(resumoC(c))}</p>${c.origem==='garmin'?'<p class="tip">Importada do Garmin</p>':''}${c.obs?`<p class="tip">${esc(c.obs)}</p>`:''}</div><button class="t" data-a="ecor" data-v="${esc(c.id)}" aria-label="Editar corrida de ${dataBR(c.data)}">Editar</button></div>`;
   const linhaR=r=>`<div class="card log" style="margin-bottom:8px"><div><h3>${esc(r.ex)}</h3><p>${esc(resumo(r))}</p>${r.obs?`<p class="tip">${esc(r.obs)}</p>`:''}</div><button class="t" data-a="ereg" data-v="${esc(r.id)}" aria-label="Editar registro de ${esc(r.ex)}">Editar</button></div>`;
-  return `<div class="top" style="margin-top:20px"><h2>Registro</h2></div><div class="par" style="margin-bottom:14px"><button class="p" data-a="ereg">Nova carga</button><button class="p" data-a="ecor">Nova corrida</button></div>`+
+  return `<div class="top" style="margin-top:20px"><h2>Registro</h2></div><div class="par" style="margin-bottom:14px"><button class="p" data-a="ereg">Nova carga</button><button class="p" data-a="ecor">Nova corrida</button><button data-a="gsync" ${gRodando?'disabled':''}>${gRodando?'Sincronizando…':'Sincronizar Garmin'}</button></div>`+
   (nomes.length||S.corridas.length?`<select id="fil" aria-label="Filtrar registros"><option value="">Tudo</option>${S.corridas.length?`<option value="${SO_CORRIDA}"${filtro===SO_CORRIDA?' selected':''}>Só corridas</option>`:''}${nomes.map(n=>`<option${n===filtro?' selected':''}>${esc(n)}</option>`).join('')}</select>`+
    itens.map(r=>{const h=r.data!==ult?`<p class="date">${diaDe(r.data)}, ${dataBR(r.data)}</p>`:'';ult=r.data;return h+(r.tipo==='corrida'?linhaC(r):linhaR(r))}).join('')
   :'<p class="empty">Nada registrado ainda. Registre a carga de um exercício ou uma corrida.</p>');
@@ -575,6 +575,47 @@ function editaCorrida(id){
   const mostra=()=>{const {m,s}=le(Object.fromEntries([...new FormData(fr)].map(([k,x])=>[k,x.trim()]))),v=paceDe(m/1000,s);p.textContent='Pace: '+paceTx(v)};
   fr.addEventListener('input',mostra);mostra();
 }
+/* ---------- sincronizar o Garmin na hora ----------
+   Pede ao GitHub para rodar o workflow garmin.yml. O token é colado pelo dono, fica só neste aparelho
+   e nunca vai para o código, a nuvem ou o backup. */
+const KG=KEY+'-github',REPO='faabiianooc-automacoes/muscle-tracker';
+let gRodando=false;
+const pausa=ms=>new Promise(ok=>setTimeout(ok,ms));
+const doGarmin=()=>Object.values(nuvem.regs||{}).filter(r=>r.origem==='garmin').length;
+const lidoGit=()=>{try{return localStorage.getItem(KG)}catch(e){return null}};
+async function git(caminho,token,corpo){
+  const r=await fetch(`https://api.github.com/repos/${REPO}/actions/${caminho}`,{method:corpo?'POST':'GET',cache:'no-store',
+    headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+token,'X-GitHub-Api-Version':'2026-03-10'},body:corpo&&JSON.stringify(corpo)});
+  if(!r.ok)throw Object.assign(Error('GitHub '+r.status),{status:r.status});
+  return r.json();
+}
+function pedeToken(motivo){
+  const url='https://github.com/settings/personal-access-tokens/new?'+new URLSearchParams({name:'App de treino: sync Garmin',description:'Só dispara a sincronização do Garmin',target_name:REPO.split('/')[0],expires_in:'366',actions:'write'});
+  form('Sincronizar Garmin',[['token','Token do GitHub','',{t:'password',req:1,ph:'github_pat_…'}]],v=>{
+    try{localStorage.setItem(KG,v.token)}catch(e){toast('Este navegador não deixou guardar o token');return}
+    sincGarmin()},[],'Salvar e sincronizar',v=>/^github_pat_\w+$/.test(v.token)?null:['token','O token começa com github_pat_']);
+  $('#dlg h2').insertAdjacentHTML('afterend',`${motivo?`<p class="corr" role="alert">${esc(motivo)}</p>`:''}<p class="note" style="margin-bottom:14px">Só na primeira vez neste aparelho: <a href="${esc(url)}" target="_blank" rel="noopener" style="color:var(--act)">crie um token no GitHub</a>. Em “Repository access”, escolha “Only select repositories” e marque só o muscle-tracker. A permissão “Actions” já vem preenchida. O token fica guardado só neste aparelho e é apagado quando você sai da conta.</p>`);
+}
+async function sincGarmin(){
+  if(gRodando)return;
+  if(!navigator.onLine){toast('Sem internet. Tente de novo quando a conexão voltar.');return}
+  const token=lidoGit();if(!token){pedeToken();return}
+  const muda_=v=>{gRodando=v;if(aba==='registro'&&!$('#dlg').open)render()},antes=doGarmin();
+  muda_(true);let msg='',fim=null;
+  try{
+    const {workflow_run_id:id}=await git('workflows/garmin.yml/dispatches',token,{ref:'main'});
+    for(let i=0;i<60&&fim?.status!=='completed';i++){await pausa(4000);try{fim=await git('runs/'+id,token)}catch(e){if(e.status)throw e}}
+    if(fim?.status!=='completed')msg='Ainda está sincronizando. As corridas novas aparecem sozinhas.';
+    else if(fim.conclusion!=='success')msg='A sincronização falhou. Veja o motivo no GitHub, em Actions.';
+    else{for(let i=0;i<6&&doGarmin()<=antes;i++)await pausa(500);const n=doGarmin()-antes;msg=n>0?`${n} ${n===1?'corrida nova':'corridas novas'} do Garmin`:'Nenhuma corrida nova no Garmin'}
+  }catch(e){
+    if([401,403,404].includes(e.status)){try{localStorage.removeItem(KG)}catch(x){}
+      muda_(false);const m=e.status===401?'O token venceu ou não é válido. Crie outro.':'O token não tem acesso ao muscle-tracker com a permissão Actions. Crie outro.';
+      if($('#dlg').open)toast(m);else pedeToken(m);return}
+    msg=e.status?`O GitHub respondeu com erro (${e.status}). Tente de novo mais tarde.`:'Não foi possível falar com o GitHub. Verifique a internet.';
+  }
+  muda_(false);toast(msg,null,6000);
+}
 function editaGuia(id){
   const g=S.guia.find(x=>x.id===id);
   form(g?'Editar orientação':'Nova orientação',[['tema','Tema',g?.tema,{req:1}],['texto','Orientação',g?.texto,{t:'area',req:1}]],
@@ -613,7 +654,7 @@ async function excel(){
 const acoes={
   entrar,sair,recarrega:()=>location.reload(),med:v=>{evoM=v;render();$(`.seg [data-v="${v}"]`).focus({preventScroll:true})},
   tab:v=>{aba=v;render();scrollTo(0,0)},dia:v=>{dia=v;render();$(`.week [data-v="${v}"]`).focus({preventScroll:true})},
-  edia:editaDia,cop:copiaDia,rem:v=>muda(tira('exercicios',v),'Exercício removido',1),limpa:limpaDia,eex:editaEx,ereg:v=>editaReg(v),ecor:v=>editaCorrida(v),evot:v=>{evoT=v;render();$(`.seg [data-v="${v}"]`).focus({preventScroll:true})},reg:v=>editaReg(null,S.exercicios.find(e=>e.id===v)),egui:editaGuia,menu,
+  edia:editaDia,cop:copiaDia,rem:v=>muda(tira('exercicios',v),'Exercício removido',1),limpa:limpaDia,eex:editaEx,ereg:v=>editaReg(v),ecor:v=>editaCorrida(v),evot:v=>{evoT=v;render();$(`.seg [data-v="${v}"]`).focus({preventScroll:true})},reg:v=>editaReg(null,S.exercicios.find(e=>e.id===v)),egui:editaGuia,gsync:sincGarmin,menu,
   fecha:()=>$('#dlg').close(),
   xls:()=>{$('#dlg').close();excel()},
   bkp:()=>{$('#dlg').close();baixa(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),`backup-treino-${hoje()}.json`)},
