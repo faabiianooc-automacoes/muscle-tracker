@@ -66,8 +66,8 @@ h2{font-size:1.35rem;letter-spacing:-.01em}
 .log{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
 .log p{font-variant-numeric:tabular-nums}
 nav{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:6px 0 calc(6px + env(safe-area-inset-bottom));z-index:2}
-nav .w{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-nav button{border:0;color:var(--mut);background:none}
+nav .w{display:grid;grid-template-columns:repeat(4,auto);gap:4px;padding-left:8px;padding-right:8px}
+nav button{padding:8px 4px;font-size:.88rem;border:0;color:var(--mut);background:none}
 nav [aria-current]{background:var(--soft);color:var(--ink)}
 dialog{border:0;border-radius:16px;background:var(--card);color:var(--ink);width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 32px);padding:18px;overflow:auto}
 dialog::backdrop{background:#0009}
@@ -84,19 +84,41 @@ textarea{resize:vertical;min-height:96px}
 .menu p{font-size:.88rem;color:var(--mut)}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:8px;z-index:3;width:max-content;max-width:calc(100vw - 24px);min-height:48px}
 #toast button{background:none;border:0;text-decoration:underline;color:inherit}
+.login{max-width:400px;margin:12vh auto 0;text-align:center}
+.login p{color:var(--mut);margin:10px 0 22px}
+.login button{width:100%}
+.login p.err{color:var(--bad)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:10px 0 14px}
+.seg [aria-pressed=true]{background:var(--soft);border-color:var(--act)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 14px}
+.stats dt{font-size:.8rem;color:var(--mut)}
+.stats dd{margin:0;font-size:1.2rem;font-weight:700}
+.stats small{display:block;font-size:.78rem;font-weight:400;color:var(--mut)}
+.graf{position:relative;margin-top:4px;touch-action:pan-y}
+.graf svg{display:block;width:100%;overflow:visible}
+.graf text{font-size:12px;fill:var(--mut);font-variant-numeric:tabular-nums}
+.graf text.v{fill:var(--ink);font-weight:700;font-size:13px}
+.dica{position:absolute;top:0;background:var(--ink);color:var(--bg);border-radius:8px;padding:6px 10px;font-size:.82rem;pointer-events:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.92rem}
+th{text-align:left;font-size:.8rem;color:var(--mut);font-weight:600}
+th,td{padding:9px 8px 9px 0;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
 </style>
 </head>
 <body>
-<header><div class="w"><div><h1 id="tt"></h1><p id="st"></p></div><button data-a="menu">Opções</button></div></header>
+<header><div class="w"><div><h1 id="tt">Ficha de musculação</h1><p id="st"></p></div><button data-a="menu" id="op" hidden>Opções</button></div></header>
 <div id="alert" role="alert" hidden><div class="w"></div></div>
-<main class="w" id="m"></main>
-<nav aria-label="Seções"><div class="w"><button data-a="tab" data-v="semana">Semana</button><button data-a="tab" data-v="registro">Registro</button><button data-a="tab" data-v="guia">Orientações</button></div></nav>
+<main class="w" id="m"><p class="empty">Abrindo…</p></main>
+<nav aria-label="Seções" hidden><div class="w"><button data-a="tab" data-v="semana">Semana</button><button data-a="tab" data-v="registro">Registro</button><button data-a="tab" data-v="evolucao">Evolução</button><button data-a="tab" data-v="guia">Orientações</button></div></nav>
 <dialog id="dlg" aria-labelledby="dt"></dialog>
 <div id="toast" role="status" hidden></div>
 <input type="file" id="file" accept=".json,application/json" hidden>
-<script>
+<script type="module">
 const PADRAO = {"titulo": "Ficha de musculação: ênfase em ombros, trapézio e peito", "subtitulo": "Estrutura inicial de 8 semanas, sessões de aproximadamente 45–60 min", "dias": {"Segunda": {"sessao": "Peito + ombros (prioridade)", "corrida": "", "obs": "Sessão prioritária; evitar acrescentar séries extras no início."}, "Terça": {"sessao": "", "corrida": "Corrida 1 – qualidade/ritmo", "obs": "Ajuste intensidade conforme planilha de corrida; não transformar toda corrida em tiro."}, "Quarta": {"sessao": "Pernas completas", "corrida": "", "obs": "Se as pernas estiverem muito fatigadas, reduza uma série por exercício ou ajuste a corrida seguinte."}, "Quinta": {"sessao": "Costas + trapézio + bíceps", "corrida": "", "obs": "Costas em volume moderado; trapézio recebe trabalho direto."}, "Sexta": {"sessao": "", "corrida": "Corrida 2 – leve/moderada", "obs": "Preferir ritmo conversável se houver fadiga das pernas."}, "Sábado": {"sessao": "Peito + ombros + trapézio + braços", "corrida": "", "obs": "Sessão de especialização, sem levar todas as séries à falha."}, "Domingo": {"sessao": "", "corrida": "Corrida 3 – leve/longa", "obs": "Manter fácil; se a recuperação estiver ruim, trocar por descanso."}}, "exercicios": [{"id": "e0", "dia": "Segunda", "nome": "Supino inclinado com halteres", "series": "3", "reps": "6–10", "descanso": "120–150 s", "intensidade": "2 RIR", "dica": "Séries leves de aquecimento antes das séries válidas."}, {"id": "e1", "dia": "Segunda", "nome": "Supino reto na máquina ou com barra", "series": "3", "reps": "8–12", "descanso": "90–120 s", "intensidade": "1–2 RIR", "dica": "Escolha a variação em que mantenha melhor controle."}, {"id": "e2", "dia": "Segunda", "nome": "Elevação lateral na polia", "series": "3", "reps": "12–20", "descanso": "60–90 s", "intensidade": "1–2 RIR", "dica": "Não use impulso; conduza o movimento pelo cotovelo."}, {"id": "e3", "dia": "Segunda", "nome": "Crucifixo na máquina", "series": "2", "reps": "10–15", "descanso": "60–90 s", "intensidade": "1–2 RIR", "dica": "Amplitude confortável, sem forçar a articulação."}, {"id": "e4", "dia": "Segunda", "nome": "Elevação lateral com halteres", "series": "2", "reps": "12–20", "descanso": "60 s", "intensidade": "1–2 RIR", "dica": "Pode usar amplitude controlada e carga moderada."}, {"id": "e5", "dia": "Quarta", "nome": "Leg press", "series": "3", "reps": "8–12", "descanso": "120 s", "intensidade": "2 RIR", "dica": "Evite encurtar a amplitude para aumentar a carga."}, {"id": "e6", "dia": "Quarta", "nome": "Cadeira extensora", "series": "2", "reps": "10–15", "descanso": "60–90 s", "intensidade": "1–2 RIR", "dica": "Pausa breve no topo se confortável."}, {"id": "e7", "dia": "Quarta", "nome": "Mesa flexora", "series": "3", "reps": "10–15", "descanso": "60–90 s", "intensidade": "1–2 RIR", "dica": "Controle a volta do movimento."}, {"id": "e8", "dia": "Quarta", "nome": "Levantamento terra romeno com halteres", "series": "2", "reps": "8–12", "descanso": "120 s", "intensidade": "2–3 RIR", "dica": "Só mantenha se dominar a técnica e não houver desconforto."}, {"id": "e9", "dia": "Quarta", "nome": "Panturrilha em pé ou sentado", "series": "3", "reps": "10–15", "descanso": "60 s", "intensidade": "1–2 RIR", "dica": "Use amplitude completa e controlada."}, {"id": "e10", "dia": "Quinta", "nome": "Puxada alta (pegada confortável)", "series": "3", "reps": "8–12", "descanso": "90–120 s", "intensidade": "1–2 RIR", "dica": "Sem balançar o tronco."}, {"id": "e11", "dia": "Quinta", "nome": "Remada com apoio no peito", "series": "3", "reps": "8–12", "descanso": "90–120 s", "intensidade": "1–2 RIR", "dica": "Apoio reduz compensações do tronco."}, {"id": "e12", "dia": "Quinta", "nome": "Encolhimento com halteres", "series": "3", "reps": "10–15", "descanso": "60–90 s", "intensidade": "1–2 RIR", "dica": "Eleve os ombros verticalmente; não faça círculos."}, {"id": "e13", "dia": "Quinta", "nome": "Face pull", "series": "2", "reps": "12–20", "descanso": "60 s", "intensidade": "2 RIR", "dica": "Puxe em direção à altura do rosto, sem exagerar na carga."}, {"id": "e14", "dia": "Quinta", "nome": "Rosca direta", "series": "2", "reps": "8–12", "descanso": "60–90 s", "intensidade": "1–2 RIR", "dica": "Sem balanço do quadril."}, {"id": "e15", "dia": "Sábado", "nome": "Supino convergente ou máquina", "series": "3", "reps": "8–12", "descanso": "90–120 s", "intensidade": "1–2 RIR", "dica": "Segundo estímulo de peito da semana."}, {"id": "e16", "dia": "Sábado", "nome": "Desenvolvimento na máquina", "series": "2", "reps": "8–12", "descanso": "90 s", "intensidade": "2 RIR", "dica": "Não force amplitude dolorosa; omita se causar desconforto."}, {"id": "e17", "dia": "Sábado", "nome": "Elevação lateral (máquina ou polia)", "series": "3", "reps": "12–20", "descanso": "60–90 s", "intensidade": "1–2 RIR", "dica": "Priorize execução estável e progressão de repetições."}, {"id": "e18", "dia": "Sábado", "nome": "Crucifixo inverso na máquina", "series": "2", "reps": "12–20", "descanso": "60 s", "intensidade": "1–2 RIR", "dica": "Foco no deltoide posterior."}, {"id": "e19", "dia": "Sábado", "nome": "Encolhimento na máquina ou barra", "series": "3", "reps": "10–15", "descanso": "60–90 s", "intensidade": "1–2 RIR", "dica": "Segure brevemente no topo sem girar os ombros."}, {"id": "e20", "dia": "Sábado", "nome": "Tríceps na corda", "series": "2", "reps": "10–15", "descanso": "60 s", "intensidade": "1–2 RIR", "dica": "Cotovelos relativamente estáveis."}, {"id": "e21", "dia": "Sábado", "nome": "Rosca martelo", "series": "2", "reps": "10–15", "descanso": "60 s", "intensidade": "1–2 RIR", "dica": "Pode alternar com tríceps para economizar tempo."}], "guia": [{"id": "g0", "tema": "Objetivo", "texto": "Prioridade equilibrada entre peito, ombros e trapézio, com ênfase adicional na largura dos ombros (deltoide lateral) e no volume do trapézio."}, {"id": "g1", "tema": "Duração", "texto": "Use como bloco inicial de 8 semanas. Reavalie cargas, execução, medidas e recuperação ao final."}, {"id": "g2", "tema": "Aquecimento", "texto": "Faça 5–7 min de aquecimento geral se necessário e 1–3 séries progressivas leves do primeiro exercício. Séries de aquecimento não contam como séries válidas."}, {"id": "g3", "tema": "RIR", "texto": "RIR 2 significa terminar a série sentindo que ainda conseguiria fazer cerca de 2 repetições com boa técnica. Compostos: em geral 1–3 RIR; isoladores: 1–2 RIR."}, {"id": "g4", "tema": "Progressão dupla", "texto": "Mantenha a carga até alcançar o topo da faixa de repetições em todas as séries com técnica e RIR previstos. Depois aumente a carga pelo menor incremento disponível e recomece perto do limite inferior."}, {"id": "g5", "tema": "Falha muscular", "texto": "Não é necessário falhar em todas as séries. Evite falha nos exercícios compostos; se usar, reserve ocasionalmente para a última série de um isolador seguro."}, {"id": "g6", "tema": "Tempo de sessão", "texto": "Respeite os descansos. Para caber em 45–60 min, alterne exercícios não concorrentes (ex.: rosca e tríceps) apenas quando não prejudicar a execução."}, {"id": "g7", "tema": "Corrida", "texto": "São três sessões semanais. Mantenha pelo menos uma corrida fácil. Se possível, evite corrida intensa no dia anterior à sessão de pernas. Ajuste a intensidade da corrida quando a fadiga das pernas subir."}, {"id": "g8", "tema": "Recuperação", "texto": "Se desempenho cair por duas sessões seguidas, dores persistirem ou sono/fadiga piorarem, reduza temporariamente 20–30% das séries ou faça uma semana mais leve."}, {"id": "g9", "tema": "Observação sobre trapézio", "texto": "O encolhimento enfatiza principalmente a porção superior. Remadas e face pull complementam o trabalho escapular; não substituem o treino específico de encolhimento para hipertrofia do trapézio superior."}, {"id": "g10", "tema": "Observação sobre ombros", "texto": "A largura visual depende bastante do deltoide lateral. Supinos e desenvolvimento já recrutam o deltoide anterior; por isso, o plano dá mais séries diretas à porção lateral e inclui trabalho posterior."}, {"id": "g11", "tema": "Segurança", "texto": "Use amplitude sem dor e técnica controlada. Se houver dor articular ou limitação, interrompa o exercício e procure avaliação profissional para adaptar a seleção."}], "registros": []};
-const KEY='ficha-treino-v1';
+const KEY='ficha-treino-v1'; /* dados antigos, de antes da nuvem */
+/* Configuração pública do Firebase. O acesso aos dados é controlado pelas Rules do Firestore. */
+const FIREBASE={apiKey:"AIzaSyAYg2DGamQnXD6-iYhND35XGDbnFYyMmwk",authDomain:"muscle-tracker-419cf.firebaseapp.com",projectId:"muscle-tracker-419cf",storageBucket:"muscle-tracker-419cf.firebasestorage.app",messagingSenderId:"193673947327",appId:"1:193673947327:web:6fa4eca9d6394674037e0a"};
+const SDK='https://www.gstatic.com/firebasejs/13.5.1/';
 const DIAS=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -110,35 +132,108 @@ function valido(o){
   const objs=a=>Array.isArray(a)&&a.every(x=>x&&typeof x==='object'&&x.id!=null);
   return !!o&&typeof o==='object'&&!!o.dias&&DIAS.every(d=>o.dias[d]&&typeof o.dias[d]==='object')
     &&objs(o.exercicios)&&objs(o.guia)&&objs(o.registros)
-    &&o.registros.every(r=>Array.isArray(r.reps)&&/^\d{4}-\d\d-\d\d$/.test(r.data));
+    &&o.registros.every(r=>/^[\w-]{1,100}$/.test(r.id)&&Array.isArray(r.reps)&&/^\d{4}-\d\d-\d\d$/.test(r.data));
 }
-let bloqueado=false, S=carrega(), aba='semana', dia=diaDe(hoje()), filtro='';
+let S=copia(PADRAO), aba='semana', dia=diaDe(hoje()), filtro='', evoEx='', evoM='carga';
 function aviso(t){const a=$('#alert');a.hidden=!t;a.firstElementChild.textContent=t||''}
-function carrega(){
-  try{
-    const t=localStorage.getItem(KEY);
-    if(!t) return copia(PADRAO);
-    let o=null; try{o=JSON.parse(t)}catch(e){}
-    if(valido(o)) return o;
-    localStorage.setItem(KEY+'-danificado',t);
-    aviso('Os dados salvos não puderam ser lidos. Mostrando a ficha original; restaure um backup em Opções.');
-  }catch(e){bloqueado=true}
-  return copia(PADRAO);
+
+/* ---------- nuvem ---------- */
+let A,F,auth,db,refFicha,colRegs,conta=null,pronto=false,migrou=false,adiado=false,sair_=[];
+let nuvem={ficha:null,regs:null},conf={},pend={};
+const est=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])):v);
+const fichaDe=o=>copia({titulo:o.titulo,subtitulo:o.subtitulo,dias:o.dias,exercicios:o.exercicios,guia:o.guia});
+const juntaNuvem=()=>({...copia(nuvem.ficha),registros:Object.values(copia(nuvem.regs)).sort((a,b)=>a.id<b.id?-1:1)});
+function difere(a,b){
+  const fa=fichaDe(a),fb=fichaDe(b),ra=new Map(a.registros.map(r=>[r.id,est(r)])),ids=new Set(b.registros.map(r=>r.id));
+  return {ficha:est(fa)===est(fb)?null:fb,poe:copia(b.registros.filter(r=>ra.get(r.id)!==est(r))),tira:[...ra.keys()].filter(i=>!ids.has(i))};
 }
-function salva(){
-  try{localStorage.setItem(KEY,JSON.stringify(S));bloqueado=false;aviso('');return true}
-  catch(e){bloqueado=true;aviso('Este navegador não está salvando os dados. Baixe um backup em Opções antes de sair.');return false}
+/* aplica já no aparelho e envia; sem internet, o Firestore guarda e envia depois */
+function envia(op){
+  const p=[];
+  if(op.ficha){nuvem.ficha=copia(op.ficha);p.push(b=>b.set(refFicha,op.ficha))}
+  op.poe.forEach(r=>{nuvem.regs[r.id]=r;p.push(b=>b.set(F.doc(colRegs,r.id),r))});
+  op.tira.forEach(i=>{delete nuvem.regs[i];p.push(b=>b.delete(F.doc(colRegs,i)))});
+  const lotes=[];
+  for(let i=0;i<p.length;i+=400){const b=F.writeBatch(db);p.slice(i,i+400).forEach(f=>f(b));lotes.push(b.commit())}
+  const fim=Promise.all(lotes);
+  fim.catch(e=>aviso('A última alteração não foi aceita pela nuvem ('+(e.code||'erro')+'). Recarregue a página e tente de novo.'));
+  return fim;
+}
+function tela(tit,txt,botao,erro){
+  pronto=false;$('nav').hidden=$('#op').hidden=true;$('#tt').textContent='Ficha de musculação';$('#st').textContent='';
+  $('#m').innerHTML=`<div class="login"><h2>${esc(tit)}</h2><p class="${erro?'err':''}" role="${erro?'alert':'status'}">${esc(txt)}</p>${botao||''}</div>`;
+}
+const telaLogin=erro=>tela('Entre para ver seu treino',erro||'O acesso é só para a conta autorizada.','<button class="p" data-a="entrar">Entrar com Google</button>',!!erro);
+async function abre(){
+  try{
+    const [a,b,c]=await Promise.all(['firebase-app.js','firebase-auth.js','firebase-firestore.js'].map(x=>import(SDK+x)));
+    A=b;F=c;const app=a.initializeApp(FIREBASE);auth=A.getAuth(app);auth.languageCode='pt-BR';
+    db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});
+  }catch(e){console.error(e);tela('Não foi possível abrir','Verifique a internet e tente de novo.','<button class="p" data-a="recarrega">Tentar de novo</button>',1);return}
+  A.onAuthStateChanged(auth,u=>{if(u)conecta(u);else if(!conta)telaLogin()});
+}
+async function entrar(){
+  try{await A.signInWithPopup(auth,new A.GoogleAuthProvider())}
+  catch(e){const c=e.code||'';
+    if(/popup-closed|cancelled-popup/.test(c))return;
+    telaLogin(/popup-blocked/.test(c)?'O navegador bloqueou a janela de login. Permita pop-ups para este site e tente de novo.'
+      :/unauthorized-domain/.test(c)?'Falta autorizar '+location.hostname+' no Firebase, em Authentication, Settings, Authorized domains.'
+      :/operation-not-allowed|configuration-not-found/.test(c)?'O login com Google ainda não está ativado no Firebase, em Authentication.'
+      :/network/.test(c)?'Sem conexão. Verifique a internet e tente de novo.':'Não foi possível entrar ('+(c||'erro')+').')}
+}
+function conecta(u){
+  if(conta)return;conta=u;
+  tela('Carregando seu treino','Se demorar, verifique a internet.','<button data-a="sair">Sair</button>');
+  refFicha=F.doc(db,'usuarios',u.uid,'ficha','atual');colRegs=F.collection(db,'usuarios',u.uid,'registros');
+  const falha=e=>{console.error(e);sair_.forEach(f=>f());const c=e.code||'erro';
+    tela('Sem acesso',c==='permission-denied'?`A conta ${u.email} não tem permissão. Se ela é a sua, confira se este e-mail está escrito igual nas Rules do Firestore e se elas foram publicadas.`:`O banco de dados respondeu com erro (${c}). Confira se o Firestore foi criado no projeto.`,'<button class="p" data-a="sair">Sair</button>',1)};
+  const op={includeMetadataChanges:true};
+  sair_=[F.onSnapshot(refFicha,op,s=>{if(s.exists())nuvem.ficha=s.data();conf.f=conf.f||!s.metadata.fromCache;pend.f=s.metadata.hasPendingWrites;chegou()},falha),
+    F.onSnapshot(colRegs,op,q=>{nuvem.regs=Object.fromEntries(q.docs.map(d=>[d.id,{...d.data(),id:d.id}]));conf.r=conf.r||!q.metadata.fromCache;pend.r=q.metadata.hasPendingWrites;chegou()},falha)];
+}
+const situacao=()=>aviso((pend.f||pend.r)&&!navigator.onLine?'Sem internet. As alterações estão guardadas neste aparelho e serão enviadas quando a conexão voltar.':'');
+function chegou(){
+  situacao();
+  if(conf.f&&conf.r&&!migrou){migrou=true;migra()}
+  if(nuvem.ficha&&nuvem.regs)aplica();
+}
+function aplica(){
+  if($('#dlg').open){adiado=true;return}
+  adiado=false;const n=juntaNuvem(),mudou=est(n)!==est(S);S=n;
+  if(!pronto){pronto=true;$('nav').hidden=$('#op').hidden=false;render()}else if(mudou)render();
+}
+/* primeira entrada: cria a ficha na nuvem e leva o que já estava salvo neste navegador */
+function migra(){
+  let local=null;try{const o=JSON.parse(localStorage.getItem(KEY));if(valido(o))local=o}catch(e){}
+  const op={ficha:null,poe:[],tira:[]};let escolher=false;
+  if(!nuvem.ficha)op.ficha=fichaDe(local||PADRAO);
+  else if(local)escolher=est(fichaDe(local))!==est(nuvem.ficha)&&est(fichaDe(local))!==est(fichaDe(PADRAO));
+  if(local)op.poe=copia(local.registros.filter(r=>!nuvem.regs[r.id]));
+  const n=op.poe.length;
+  envia(op).then(()=>{if(!local)return;
+    try{localStorage.setItem(KEY+'-migrado',localStorage.getItem(KEY));localStorage.removeItem(KEY)}catch(e){}
+    if(!escolher)toast(n?`Dados deste aparelho enviados: ${n} ${n===1?'registro':'registros'}`:'Ficha deste aparelho enviada')},()=>{});
+  if(escolher)setTimeout(()=>{const d=$('#dlg');if(d.open)d.close();
+    d.innerHTML='<h2 id="dt">Qual ficha você quer usar?</h2><div class="menu"><p>A ficha salva neste aparelho é diferente da que está na nuvem. Os registros de carga dos dois foram mantidos.</p><button class="p" data-a="fecha">Usar a da nuvem</button><button id="daqui">Usar a deste aparelho</button></div>';
+    $('#daqui').onclick=()=>{d.close();muda(()=>Object.assign(S,fichaDe(local)),'Ficha deste aparelho em uso',1)};d.showModal()},0);
+}
+async function sair(){
+  if((pend.f||pend.r)&&pronto){$('#dlg').close();toast('Há alterações ainda não enviadas. Conecte-se antes de sair.');return}
+  sair_.forEach(f=>f());
+  try{await A.signOut(auth);await F.terminate(db);await F.clearIndexedDbPersistence(db)}catch(e){console.warn(e)}
+  try{localStorage.removeItem(KEY+'-migrado')}catch(e){}
+  location.reload();
 }
 let tt;
 function toast(t,desfaz){
   const e=$('#toast');clearTimeout(tt);
   e.innerHTML='<span>'+esc(t)+'</span>'+(desfaz?'<button>Desfazer</button>':'');
-  if(desfaz)e.querySelector('button').onclick=()=>{S=desfaz;const ok=salva();render();toast(ok?'Desfeito':'Desfeito, mas não salvo')};
+  if(desfaz)e.querySelector('button').onclick=()=>{envia(desfaz);S=juntaNuvem();render();toast('Desfeito')};
   e.hidden=false;tt=setTimeout(()=>e.hidden=true,desfaz?7000:2500);
 }
 function muda(fn,msg,desfazer){
-  const antes=desfazer?copia(S):null;fn();const ok=salva();render();
-  toast(ok?msg:'Não foi salvo neste navegador',antes);
+  const antes=copia(S);fn();const volta=desfazer?difere(S,antes):null;
+  envia(difere(antes,S));S=juntaNuvem();render();toast(msg,volta);
 }
 const doDia=d=>S.exercicios.filter(e=>e.dia===d);
 const ordenados=()=>S.registros.map((r,i)=>[r,i]).sort((a,b)=>b[0].data.localeCompare(a[0].data)||b[1]-a[1]).map(x=>x[0]);
@@ -148,7 +243,8 @@ const resumo=r=>[r.carga&&(/^[\d.,\s]+$/.test(r.carga)?r.carga.trim()+' kg':r.ca
 function render(){
   $('#tt').textContent=S.titulo;$('#st').textContent=S.subtitulo;
   document.querySelectorAll('nav button').forEach(b=>b.dataset.v===aba?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
-  $('#m').innerHTML={semana:vSemana,registro:vRegistro,guia:vGuia}[aba]();
+  $('#m').innerHTML={semana:vSemana,registro:vRegistro,guia:vGuia,evolucao:vEvolucao}[aba]();
+  if(aba==='evolucao')ligaGrafico();
 }
 function vSemana(){
   const sem=DIAS.map(d=>{const t=doDia(d).length>0;
@@ -172,6 +268,50 @@ function vRegistro(){
    ordenados().filter(r=>!filtro||r.ex===filtro).map(r=>{const h=r.data!==ult?`<p class="date">${esc(r.dia)}, ${dataBR(r.data)}</p>`:'';ult=r.data;
    return h+`<div class="card log" style="margin-bottom:8px"><div><h3>${esc(r.ex)}</h3><p>${esc(resumo(r))}</p>${r.obs?`<p class="tip">${esc(r.obs)}</p>`:''}</div><button class="t" data-a="ereg" data-v="${esc(r.id)}" aria-label="Editar registro de ${esc(r.ex)}">Editar</button></div>`}).join('')
   :'<p class="empty">Nenhuma carga registrada ainda. Toque em “Registrar” em um exercício da semana.</p>');
+}
+const numero=t=>{const m=/^\s*(\d+(?:[.,]\d+)?)\s*(?:kg)?\s*$/i.exec(t||'');return m?+m[1].replace(',','.'):null};
+const br=n=>n.toLocaleString('pt-BR',{maximumFractionDigits:2});
+const somaReps=r=>{const v=r.reps.map(numero).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0):null};
+let pts=[];
+function vEvolucao(){
+  const nomes=[...new Set(S.registros.map(r=>r.ex))].sort((a,b)=>a.localeCompare(b,'pt'));
+  const topo='<div class="top"><h2>Evolução</h2></div>';
+  if(!nomes.length)return topo+'<p class="empty">Registre a carga de um exercício e a evolução dele aparece aqui.</p>';
+  if(!nomes.includes(evoEx))evoEx=ordenados()[0].ex;
+  const regs=ordenados().filter(r=>r.ex===evoEx),val=evoM==='carga'?r=>numero(r.carga):somaReps,un=evoM==='carga'?' kg':' reps';
+  const dia_=new Map();regs.forEach(r=>{const v=val(r);if(v!=null&&(!dia_.has(r.data)||dia_.get(r.data).v<v))dia_.set(r.data,{v,r})});
+  pts=[...dia_].map(([d,o])=>({d,...o})).sort((a,b)=>a.d<b.d?-1:1);
+  const mel=pts.reduce((m,p)=>!m||p.v>m.v||(p.v===m.v&&(somaReps(p.r)||0)>(somaReps(m.r)||0))?p:m,null);
+  const dif=pts.length>1?pts[pts.length-1].v-pts[0].v:null;
+  return topo+`<select id="evo" aria-label="Exercício">${nomes.map(n=>`<option${n===evoEx?' selected':''}>${esc(n)}</option>`).join('')}</select>
+  <div class="seg" role="group" aria-label="Medida">${[['carga','Carga'],['reps','Total de repetições']].map(x=>`<button data-a="med" data-v="${x[0]}" aria-pressed="${evoM===x[0]}">${x[1]}</button>`).join('')}</div>
+  ${pts.length?`<dl class="stats"><div><dt>Melhor</dt><dd>${br(mel.v)}${un}<small>${dataBR(mel.d)}</small></dd></div><div><dt>Desde o início</dt><dd>${dif==null?'–':(dif>0?'+':dif<0?'−':'')+br(Math.abs(dif))+un}</dd></div><div><dt>Dias registrados</dt><dd>${pts.length}</dd></div></dl>`:''}
+  <div class="card">${pts.length>1?`<h3>${evoM==='carga'?'Carga por treino (kg)':'Repetições somadas por treino'}</h3><div class="graf" id="graf"></div>`:`<p class="tip">${pts.length?'Com mais um treino registrado, o gráfico aparece aqui.':'Nenhum registro deste exercício tem '+(evoM==='carga'?'carga em números.':'repetições anotadas.')}</p>`}</div>
+  <div class="card" style="margin-top:10px"><table><thead><tr><th scope="col">Data</th><th scope="col">Carga</th><th scope="col">Repetições</th><th scope="col">RIR</th></tr></thead><tbody>${regs.map(r=>`<tr><td>${dataBR(r.data)}</td><td>${esc(numero(r.carga)!=null?br(numero(r.carga))+' kg':r.carga||'–')}</td><td>${esc(r.reps.some(Boolean)?r.reps.map(x=>x||'–').join(' / '):'–')}</td><td>${esc(r.rir||'–')}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function ligaGrafico(){
+  const g=$('#graf');if(!g)return;
+  const W=g.clientWidth,H=220,L=38,R=16,T=28,B=28,un=evoM==='carga'?' kg':' reps';
+  const vs=pts.map(p=>p.v),mn=Math.min(...vs),mx=Math.max(...vs),fx=(mx-mn)||Math.max(1,mx*.1);
+  const cru=fx/3,pot=10**Math.floor(Math.log10(cru)),passo=[1,2,2.5,5,10].map(k=>k*pot).find(k=>k>=cru);
+  const y0=Math.max(0,Math.floor((mn-(mx===mn?passo:0))/passo)*passo),y1=Math.ceil((mx+(mx===mn?passo:0))/passo)*passo;
+  const t=p=>+new Date(p.d+'T12:00'),t0=t(pts[0]),t1=t(pts[pts.length-1]);
+  const X=p=>L+(t(p)-t0)/(t1-t0)*(W-L-R),Y=v=>T+(y1-v)/(y1-y0)*(H-T-B),ult=pts[pts.length-1];
+  let gr='';for(let v=y0;v<=y1+passo/1e3;v+=passo)gr+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end">${br(+v.toFixed(4))}</text>`;
+  const curto=d=>dataBR(d).slice(0,pts[0].d.slice(0,4)===ult.d.slice(0,4)?5:10);
+  g.innerHTML=`<svg height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(evoEx)}: de ${br(pts[0].v)}${un} em ${dataBR(pts[0].d)} a ${br(ult.v)}${un} em ${dataBR(ult.d)}">${gr}
+   <text x="${L}" y="${H-6}">${curto(pts[0].d)}</text><text x="${W-R}" y="${H-6}" text-anchor="end">${curto(ult.d)}</text>
+   <line id="mira" y1="${T}" y2="${H-B}" stroke="var(--edge)" visibility="hidden"/>
+   <path d="M${pts.map(p=>X(p).toFixed(1)+' '+Y(p.v).toFixed(1)).join('L')}" fill="none" stroke="var(--act)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+   ${pts.map((p,i)=>pts.length<=30||i===pts.length-1?`<circle cx="${X(p)}" cy="${Y(p.v)}" r="4.5" fill="var(--act)" stroke="var(--card)" stroke-width="2"/>`:'').join('')}
+   <text class="v" x="${W-R}" y="${Y(ult.v)+(ult.v<pts[pts.length-2].v&&H-B-Y(ult.v)>24?20:-12)}" text-anchor="end">${br(ult.v)}${un}</text></svg><div class="dica" hidden></div>`;
+  const dc=g.querySelector('.dica'),mi=g.querySelector('#mira');
+  const mostra=e=>{const x=e.clientX-g.getBoundingClientRect().left,p=pts.reduce((a,b)=>Math.abs(X(b)-x)<Math.abs(X(a)-x)?b:a);
+    dc.textContent=`${dataBR(p.d)}: ${resumo(p.r)}`;dc.hidden=false;dc.style.left=Math.max(0,Math.min(W-dc.offsetWidth,X(p)-dc.offsetWidth/2))+'px';
+    dc.style.top=(Y(p.v)-dc.offsetHeight-14>-20?Y(p.v)-dc.offsetHeight-14:Y(p.v)+14)+'px';
+    mi.setAttribute('x1',X(p));mi.setAttribute('x2',X(p));mi.setAttribute('visibility','visible')};
+  g.onpointermove=g.onpointerdown=mostra;
+  g.onpointerleave=e=>{if(e.pointerType==='mouse'){dc.hidden=true;mi.setAttribute('visibility','hidden')}};
 }
 function vGuia(){
   return `<div class="top" style="margin-top:20px"><h2>Progressão e orientações</h2></div><ul class="list">${S.guia.map(g=>`<li class="card"><div class="log"><h3 style="padding-top:10px">${esc(g.tema)}</h3><button class="t" data-a="egui" data-v="${esc(g.id)}" aria-label="Editar ${esc(g.tema)}">Editar</button></div><p>${esc(g.texto)}</p></li>`).join('')}</ul><button data-a="egui">Adicionar orientação</button>`;
@@ -243,7 +383,7 @@ function menu(){
   d.innerHTML=`<h2 id="dt">Opções</h2><div class="menu">
   <button data-a="xls">Baixar em Excel</button><button data-a="bkp">Baixar backup</button><button data-a="rest">Restaurar backup</button>
   <button data-a="etit">Editar título</button><button class="d" data-a="orig">Voltar à ficha original</button>
-  <p>Os dados ficam salvos só neste navegador. Use o backup para levar tudo a outro aparelho.</p>
+  <p>Conectado como ${esc(conta.email)}. Seus dados ficam na nuvem e aparecem em qualquer aparelho em que você entrar.</p><button data-a="sair">Sair da conta</button>
   <button data-a="fecha">Fechar</button></div>`;
   d.showModal();
 }
@@ -263,6 +403,7 @@ async function excel(){
   baixa(new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`ficha-treino-${hoje()}.xlsx`);
 }
 const acoes={
+  entrar,sair,recarrega:()=>location.reload(),med:v=>{evoM=v;render();$(`.seg [data-v="${v}"]`).focus({preventScroll:true})},
   tab:v=>{aba=v;render();scrollTo(0,0)},dia:v=>{dia=v;render();$(`.week [data-v="${v}"]`).focus({preventScroll:true})},
   edia:editaDia,cop:copiaDia,rem:v=>muda(tira('exercicios',v),'Exercício removido',1),limpa:limpaDia,eex:editaEx,ereg:v=>editaReg(v),reg:v=>editaReg(null,S.exercicios.find(e=>e.id===v)),egui:editaGuia,menu,
   fecha:()=>$('#dlg').close(),
@@ -275,14 +416,15 @@ const acoes={
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)acoes[b.dataset.a](b.dataset.v)});
 document.addEventListener('change',async e=>{
   if(e.target.id==='fil'){filtro=e.target.value;render();$('#fil')?.focus()}
+  if(e.target.id==='evo'){evoEx=e.target.value;render();$('#evo').focus()}
   if(e.target.id==='file'){const f=e.target.files[0];if(!f)return;let o=null;try{o=JSON.parse(await f.text())}catch(x){}
     e.target.value='';if(!valido(o)){toast('Este arquivo não é um backup desta ficha');return}
     muda(()=>{S=o},'Backup restaurado',1)}
 });
-addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){let o;try{o=JSON.parse(e.newValue)}catch(x){}if(valido(o)){S=o;render();if($('#dlg').open){$('#dlg').close();toast('Ficha atualizada em outra aba')}}}});
-if(bloqueado)aviso('Este navegador não está salvando os dados. Abra a página publicada para que as alterações fiquem guardadas.');
-render();
-try{navigator.storage?.persist?.().catch(()=>{})}catch(e){}
+$('#dlg').addEventListener('close',()=>{if(adiado)aplica()});
+addEventListener('online',situacao);addEventListener('offline',situacao);
+addEventListener('resize',()=>{if(pronto&&aba==='evolucao')ligaGrafico()});
+abre();
 </script>
 </body>
 </html>
