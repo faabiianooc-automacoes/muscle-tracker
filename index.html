@@ -101,13 +101,16 @@ textarea{resize:vertical;min-height:96px}
 .par{display:flex;flex-wrap:wrap;gap:8px}
 .seg [aria-pressed=true]{background:var(--soft);border-color:var(--act)}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 14px}
+.stats.dois{grid-template-columns:1fr 1fr}.card .stats{margin:10px 0 0}.card .stats+.tip{margin-top:10px}
+.filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-bottom:14px}
+.tag{display:block;font-size:.78rem;font-weight:700}
 .stats dt{font-size:.8rem;color:var(--mut)}
 .stats dd{margin:0;font-size:1.2rem;font-weight:700}
 .stats small{display:block;font-size:.78rem;font-weight:400;color:var(--mut)}
 .graf{position:relative;margin-top:4px;touch-action:pan-y}
 .graf svg{display:block;width:100%;overflow:visible}
 .graf text{font-size:12px;fill:var(--mut);font-variant-numeric:tabular-nums}
-.graf text.v{fill:var(--ink);font-weight:700;font-size:13px}
+.graf text.v{paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round;fill:var(--ink);font-weight:700;font-size:13px}
 .dica{position:absolute;top:0;background:var(--ink);color:var(--bg);border-radius:8px;padding:6px 10px;font-size:.82rem;pointer-events:none;white-space:nowrap;font-variant-numeric:tabular-nums}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.92rem}
 th{text-align:left;font-size:.8rem;color:var(--mut);font-weight:600}
@@ -145,7 +148,7 @@ function valido(o){
     &&(o.corridas===undefined||objs(o.corridas)&&o.corridas.every(c=>/^[\w-]{1,100}$/.test(c.id)&&c.tipo==='corrida'&&/^\d{4}-\d\d-\d\d$/.test(c.data)))
     &&o.registros.every(r=>/^[\w-]{1,100}$/.test(r.id)&&Array.isArray(r.reps)&&/^\d{4}-\d\d-\d\d$/.test(r.data));
 }
-let S=copia(PADRAO), aba='semana', dia=diaDe(hoje()), filtro='', evoEx='', evoM='carga', evoT='treino', evoN=12;
+let S=copia(PADRAO), aba='semana', dia=diaDe(hoje()), filtro='', evoEx='', evoM='carga', evoT='treino', evoN=12, evoNT=0, evoD='';
 function aviso(t){const a=$('#alert');a.hidden=!t;a.firstElementChild.textContent=t||''}
 
 /* ---------- nuvem ---------- */
@@ -331,71 +334,126 @@ function vEvolucao(){desenha=[];return {treino:vEvoTreino,corrida:vEvoCorrida,am
 /* semanas de segunda a domingo, até a atual; começa no primeiro lançamento, com no mínimo 6 */
 const somaDias=(iso,n)=>{const d=new Date(iso+'T12:00');d.setDate(d.getDate()+n);return [d.getFullYear(),doisD(d.getMonth()+1),doisD(d.getDate())].join('-')};
 const segundaDe=iso=>somaDias(iso,-DIAS.indexOf(diaDe(iso)));
-function semanas(lista){
+function semanas(lista,cor=S.corridas){
   const atual=segundaDe(hoje()),pri=lista.reduce((m,x)=>x.data<m?x.data:m,hoje()),out=[];
   for(let i=evoN-1;i>=0;i--){const d=somaDias(atual,-7*i);if(i<6||d>=segundaDe(pri))out.push({d,km:0,s:0,corridas:0,treinos:0})}
   const por=new Map(out.map(w=>[w.d,w]));
-  S.corridas.forEach(c=>{const w=por.get(segundaDe(c.data));if(w){w.km+=km(c);w.s+=seg(c);w.corridas++}});
+  cor.forEach(c=>{const w=por.get(segundaDe(c.data));if(w){w.km+=km(c);w.s+=seg(c);w.corridas++}});
   new Set(S.registros.map(r=>r.data)).forEach(d=>{const w=por.get(segundaDe(d));if(w)w.treinos++});
   return out;
 }
 const conta_=(n,um,varios)=>n+' '+(n===1?um:varios);
-const selPeriodo=()=>`<select id="per" aria-label="Período" style="margin-bottom:14px">${[[12,'Últimas 12 semanas'],[26,'Últimos 6 meses'],[52,'Último ano']].map(x=>`<option value="${x[0]}"${x[0]===evoN?' selected':''}>${x[1]}</option>`).join('')}</select>`;
+const opcoes=(l,v)=>l.map(x=>`<option value="${x[0]}"${x[0]===v?' selected':''}>${x[1]}</option>`).join('');
+const PERIODOS=[[12,'Últimas 12 semanas'],[26,'Últimos 6 meses'],[52,'Último ano']];
+const selPeriodo=()=>`<select id="per" aria-label="Período">${opcoes(PERIODOS,evoN)}</select>`;
+/* as faixas deixam 5 km, 10 km e 21 km longe dos limites, porque o GPS nunca marca a distância exata */
+const FAIXAS=[['curta','Curtas, até 6 km',k=>k<=6],['media','Médias, de 6 a 12 km',k=>k>6&&k<=12],['longa','Longas, mais de 12 km',k=>k>12]];
+/* destaques: [título, valor, detalhe] */
+const vDestaques=(l,nota)=>`<div class="card" style="margin-bottom:10px"><h3>Destaques do período</h3><dl class="stats dois">${l.map(x=>`<div><dt>${x[0]}</dt><dd>${x[1]}<small>${x[2]}</small></dd></div>`).join('')}</dl>${nota?`<p class="tip">${nota}</p>`:''}</div>`;
+const tag=(x,mel,pior,nm)=>x&&x===mel?`<span class="tag">${nm[0]}</span>`:x&&x===pior?`<span class="tag">${nm[1]}</span>`:'';
+const RITMO=['mais rápida','mais lenta'],TREINO=['melhor','pior'];
 function vEvoCorrida(){
   if(!S.corridas.length)return topoEvo()+'<p class="empty">Registre uma corrida e a evolução dela aparece aqui.</p><button class="p" data-a="ecor">Registrar corrida</button>';
-  const sem=semanas(S.corridas),ini=sem[0].d,fim=somaDias(sem[sem.length-1].d,6),cs=corridasOrd().filter(c=>c.data>=ini&&c.data<=fim),t=cs.reduce((a,c)=>a+km(c),0);
+  const fx=FAIXAS.find(f=>f[0]===evoD),base=fx?S.corridas.filter(c=>fx[2](km(c))):S.corridas;
+  const filtros=`<div class="filtros">${selPeriodo()}<select id="dis" aria-label="Distância">${opcoes([['','Todas as distâncias'],...FAIXAS],evoD)}</select></div>`;
+  const sem=semanas(base,base),ini=sem[0].d,fim=somaDias(sem[sem.length-1].d,6),cs=corridasOrd().filter(c=>base.includes(c)&&c.data>=ini&&c.data<=fim),t=cs.reduce((a,c)=>a+km(c),0);
+  if(!cs.length)return topoEvo()+filtros+'<p class="empty">Nenhuma corrida com esses filtros.</p>';
   const comPace=cs.filter(c=>paceDe(km(c),seg(c))!=null),dia_=new Map();
-  comPace.forEach(c=>{const o=dia_.get(c.data)||{d:c.data,k:0,s:0};o.k+=km(c);o.s+=seg(c);dia_.set(c.data,o)});
+  comPace.forEach(c=>{const o=dia_.get(c.data)||{d:c.data,k:0,s:0,c:[]};o.k+=km(c);o.s+=seg(c);o.c.push(c);dia_.set(c.data,o)});
   const pp=[...dia_.values()].map(o=>({...o,v:o.s/o.k})).sort((a,b)=>a.d<b.d?-1:1),kp=pp.reduce((a,p)=>a+p.k,0),sp=pp.reduce((a,p)=>a+p.s,0);
+  /* trechos com menos de 1 km (tiros, aquecimento) não disputam o ritmo */
+  const pc=c=>paceDe(km(c),seg(c)),disp=comPace.filter(c=>km(c)>=1),rap=disp.reduce((m,c)=>!m||pc(c)<pc(m)?c:m,null),ult_=disp.reduce((m,c)=>!m||pc(c)>pc(m)?c:m,null),len=ult_&&pc(ult_)>pc(rap)?ult_:null;
+  const lon=cs.reduce((m,c)=>km(c)>km(m)?c:m),ms=sem.reduce((m,w)=>w.km>m.km?w:m),so=c=>c&&pp.find(p=>p.c.length===1&&p.c[0]===c),det=c=>`${br(+km(c).toFixed(1))} km em ${dataBR(c.data)}`;
+  const dest=vDestaques([...(rap?[['Mais rápida',paceTx(pc(rap)),det(rap)]]:[]),...(len?[['Mais lenta',paceTx(pc(len)),det(len)]]:[]),['Mais longa',br(+km(lon).toFixed(1))+' km',`${relogio(seg(lon))} em ${dataBR(lon.data)}`],['Melhor semana',br(+ms.km.toFixed(1))+' km',`semana de ${dataBR(ms.d)}`]],
+    [len&&!fx?'Para comparar ritmos com mais justiça, escolha uma faixa de distância.':'',disp.length<comPace.length?'Corridas com menos de 1 km não entram em mais rápida e mais lenta.':''].filter(Boolean).join(' '));
   desenha=[()=>colunas($('#gkm'),sem,[{k:'km',cor:'var(--corrida)'}],{rotulo:'Quilômetros por semana',fmt:v=>br(+v.toFixed(1)),dica:w=>`${br(+w.km.toFixed(2))} km em ${conta_(w.corridas,'corrida','corridas')}`}),
-    ()=>linha($('#gpace'),pp,{cor:'var(--corrida)',fmt:relogio,un:' /km',rotulo:'Pace',inv:1,passos:[1,2,5,10,15,30,60,120,300,600],dica:p=>`${br(+p.k.toFixed(2))} km, ${paceTx(p.v)}`})];
-  return topoEvo()+selPeriodo()+`<dl class="stats"><div><dt>Esta semana</dt><dd>${br(+sem[sem.length-1].km.toFixed(1))} km</dd></div><div><dt>No período</dt><dd>${br(+t.toFixed(1))} km<small>${conta_(cs.length,'corrida','corridas')}</small></dd></div><div><dt>Pace médio</dt><dd>${kp?relogio(sp/kp):'–'}<small>min/km</small></dd></div></dl>
+    ()=>linha($('#gpace'),pp,{cor:'var(--corrida)',fmt:relogio,un:' /km',rotulo:'Pace',inv:1,mel:so(rap),pior:so(len),nm:RITMO,passos:[1,2,5,10,15,30,60,120,300,600],dica:p=>`${br(+p.k.toFixed(2))} km, ${paceTx(p.v)}`})];
+  return topoEvo()+filtros+`<dl class="stats"><div><dt>Esta semana</dt><dd>${br(+sem[sem.length-1].km.toFixed(1))} km</dd></div><div><dt>No período</dt><dd>${br(+t.toFixed(1))} km<small>${conta_(cs.length,'corrida','corridas')}</small></dd></div><div><dt>Pace médio</dt><dd>${kp?relogio(sp/kp):'–'}<small>min/km</small></dd></div></dl>${dest}
   <div class="card"><h3>Quilômetros por semana</h3><div class="graf" id="gkm"></div></div>
   <div class="card"><h3>Pace por dia de corrida (min/km)</h3>${pp.length>1?'<p class="tip">Quanto mais alto, mais rápido.</p><div class="graf" id="gpace"></div>':'<p class="tip">Com corridas em dois dias diferentes, o gráfico aparece aqui.</p>'}</div>
-  ${cs.length?`<div class="card"><table><thead><tr><th scope="col">Data</th><th scope="col">Km</th><th scope="col">Tempo</th><th scope="col">Pace</th><th scope="col">Esforço</th></tr></thead><tbody>${cs.map(c=>`<tr><td>${dataBR(c.data).slice(0,6)+c.data.slice(2,4)}</td><td>${br(km(c))}</td><td>${relogio(seg(c))}</td><td>${paceTx(paceDe(km(c),seg(c))).replace(' /km','')}</td><td>${esc(c.esforco||'–')}</td></tr>`).join('')}</tbody></table></div>`:''}`;
+  ${cs.length?`<div class="card"><table><thead><tr><th scope="col">Data</th><th scope="col">Km</th><th scope="col">Tempo</th><th scope="col">Pace</th><th scope="col">Esforço</th></tr></thead><tbody>${cs.map(c=>`<tr><td>${dataBR(c.data).slice(0,6)+c.data.slice(2,4)}${tag(c,rap,len,RITMO)}</td><td>${br(km(c))}</td><td>${relogio(seg(c))}</td><td>${paceTx(paceDe(km(c),seg(c))).replace(' /km','')}</td><td>${esc(c.esforco||'–')}</td></tr>`).join('')}</tbody></table></div>`:''}`;
 }
 function vEvoAmbos(){
   if(!S.corridas.length&&!S.registros.length)return topoEvo()+'<p class="empty">Registre uma carga ou uma corrida e a sua semana aparece aqui.</p>';
   const sem=semanas([...S.registros,...S.corridas]),se=[{k:'treinos',cor:'var(--forca)'},{k:'corridas',cor:'var(--corrida)'}];
+  /* a semana atual ainda não acabou: pode ser a melhor, mas não a mais fraca nem entra na média */
+  const tot=w=>w.treinos+w.corridas,ini=segundaDe([...S.registros,...S.corridas].reduce((m,x)=>x.data<m?x.data:m,hoje())),fe=sem.slice(0,-1).filter(w=>w.d>=ini),mel=sem.reduce((m,w)=>tot(w)>=tot(m)?w:m),fr=fe.length>1?fe.reduce((m,w)=>tot(w)<=tot(m)?w:m):null;
+  const pior=fr&&tot(fr)<tot(mel)?fr:null,det=w=>'semana de '+dataBR(w.d),se_=w=>conta_(tot(w),'sessão','sessões');
+  const dest=tot(mel)?vDestaques([['Melhor semana',se_(mel),det(mel)],...(pior?[['Semana mais fraca',se_(pior),det(pior)]]:[]),...(fe.length?[['Média por semana',br(+(fe.reduce((a,w)=>a+tot(w),0)/fe.length).toFixed(1)),'sessões, sem contar a atual']]:[])]):'';
   desenha=[()=>colunas($('#gamb'),sem,se,{rotulo:'Sessões por semana',int:1,fmt:br,dica:w=>`${w.treinos} de musculação, ${conta_(w.corridas,'corrida','corridas')}`})];
-  return topoEvo()+selPeriodo()+`<div class="card"><h3>Sessões por semana</h3><div class="leg"><span><i style="background:var(--forca)"></i>Musculação</span><span><i style="background:var(--corrida)"></i>Corrida</span></div><div class="graf" id="gamb"></div><p class="tip">Musculação conta os dias com carga registrada.</p></div>
-  <div class="card"><table><thead><tr><th scope="col">Semana de</th><th scope="col">Musculação</th><th scope="col">Corridas</th><th scope="col">Km</th></tr></thead><tbody>${[...sem].reverse().map(w=>`<tr><td>${dataBR(w.d).slice(0,6)+w.d.slice(2,4)}</td><td>${w.treinos}</td><td>${w.corridas}</td><td>${br(+w.km.toFixed(1))}</td></tr>`).join('')}</tbody></table></div>`;
+  return topoEvo()+`<div class="filtros">${selPeriodo()}</div>`+dest+`<div class="card"><h3>Sessões por semana</h3><div class="leg"><span><i style="background:var(--forca)"></i>Musculação</span><span><i style="background:var(--corrida)"></i>Corrida</span></div><div class="graf" id="gamb"></div><p class="tip">Musculação conta os dias com carga registrada.</p></div>
+  <div class="card"><table><thead><tr><th scope="col">Semana de</th><th scope="col">Musculação</th><th scope="col">Corridas</th><th scope="col">Km</th></tr></thead><tbody>${[...sem].reverse().map(w=>`<tr><td>${dataBR(w.d).slice(0,6)+w.d.slice(2,4)}${tag(w,mel,pior,['melhor','mais fraca'])}</td><td>${w.treinos}</td><td>${w.corridas}</td><td>${br(+w.km.toFixed(1))}</td></tr>`).join('')}</tbody></table></div>`;
+}
+/* Desempenho do treino inteiro. Força de cada exercício no dia = carga × (1 + repetições da melhor série / 30),
+   a estimativa de Epley, comparada com a média do mesmo exercício no período. A nota do dia é a média dessas diferenças,
+   então um dia de pernas não ganha de um dia de ombros só porque usa mais peso. Sem carga em número, compara
+   só registros com o mesmo texto de carga. */
+function desempenho(regs){
+  const ex=new Map();
+  regs.forEach(r=>{const n=numero(r.carga),rp=Math.max(0,...r.reps.map(numero).filter(x=>x!=null));if(!rp||n===0)return;
+    const k=JSON.stringify([r.ex,n==null?(r.carga||'').trim().toLowerCase():0]),v=(n??1)*(1+rp/30),m=ex.get(k)||new Map();
+    m.set(r.data,Math.max(v,m.get(r.data)||0));ex.set(k,m)});
+  const dias=new Map();
+  ex.forEach(m=>{if(m.size<2)return;const md=[...m.values()].reduce((a,b)=>a+b,0)/m.size;m.forEach((v,d)=>{const l=dias.get(d)||[];l.push(v/md-1);dias.set(d,l)})});
+  return [...dias].map(([d,l])=>({d,n:l.length,v:+(l.reduce((a,b)=>a+b,0)/l.length*100).toFixed(1)})).sort((a,b)=>a.d<b.d?-1:1);
+}
+const TODOS='#todos#',pct=v=>(v>0?'+':v<0?'−':'')+br(Math.abs(v))+'%';
+function vEvoTudo(topo,regs){
+  const pp=desempenho(regs);
+  if(pp.length<2)return topo+'<p class="empty">Para comparar treinos, registre carga e repetições do mesmo exercício em pelo menos dois dias do período.</p>';
+  const mel=pp.reduce((m,p)=>p.v>m.v?p:m),pi=pp.reduce((m,p)=>p.v<m.v?p:m),pior=pi.v<mel.v?pi:null,ex=p=>conta_(p.n,'exercício','exercícios');
+  desenha=[()=>linha($('#graf'),pp,{cor:'var(--forca)',fmt:pct,un:'',rotulo:'Desempenho por treino',neg:1,mel:pior&&mel,pior,nm:TREINO,dica:p=>`${pct(p.v)}, ${ex(p)}`})];
+  const det=p=>`${diaDe(p.d)}, ${dataBR(p.d)}<br>${ex(p)}`;
+  return topo+(pior?vDestaques([['Melhor treino',pct(mel.v),det(mel)],['Pior treino',pct(pior.v),det(pior)]],'Cada exercício é comparado com a média dele no período, juntando carga e repetições. +5% quer dizer 5% acima do seu normal.'):'')+
+  `<div class="card"><h3>Desempenho por treino</h3><p class="tip">0% é a sua média no período.</p><div class="graf" id="graf"></div></div>
+  <div class="card"><table><thead><tr><th scope="col">Data</th><th scope="col">Exercícios</th><th scope="col">Desempenho</th></tr></thead><tbody>${[...pp].reverse().map(p=>`<tr><td>${dataBR(p.d)}${pior?tag(p,mel,pior,TREINO):''}</td><td>${p.n}</td><td>${pct(p.v)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function vEvoTreino(){
   const nomes=[...new Set(S.registros.map(r=>r.ex))].sort((a,b)=>a.localeCompare(b,'pt'));
   const topo=topoEvo();
   if(!nomes.length)return topo+'<p class="empty">Registre a carga de um exercício e a evolução dele aparece aqui.</p>';
-  if(!nomes.includes(evoEx))evoEx=ordenados()[0].ex;
-  const regs=ordenados().filter(r=>r.ex===evoEx),val=evoM==='carga'?r=>numero(r.carga):somaReps,un=evoM==='carga'?' kg':' reps';
+  if(evoEx!==TODOS&&!nomes.includes(evoEx))evoEx=desempenho(S.registros).length>1?TODOS:ordenados()[0].ex;
+  const desde=evoNT?somaDias(segundaDe(hoje()),-7*(evoNT-1)):'',noPer=ordenados().filter(r=>r.data>=desde);
+  const topoF=topo+`<div class="filtros"><select id="evo" aria-label="Exercício"><option value="${TODOS}">Treino inteiro</option>${nomes.map(n=>`<option${n===evoEx?' selected':''}>${esc(n)}</option>`).join('')}</select><select id="pert" aria-label="Período">${opcoes([[0,'Desde o início'],...PERIODOS],evoNT)}</select></div>`;
+  if(evoEx===TODOS)return vEvoTudo(topoF,noPer);
+  const regs=noPer.filter(r=>r.ex===evoEx),val=evoM==='carga'?r=>numero(r.carga):somaReps,un=evoM==='carga'?' kg':' reps';
   const dia_=new Map();regs.forEach(r=>{const v=val(r);if(v!=null&&(!dia_.has(r.data)||dia_.get(r.data).v<v))dia_.set(r.data,{v,r})});
   pts=[...dia_].map(([d,o])=>({d,...o})).sort((a,b)=>a.d<b.d?-1:1);
-  if(pts.length>1)desenha=[()=>linha($('#graf'),pts,{cor:'var(--forca)',fmt:br,un,rotulo:evoEx,dica:p=>resumo(p.r)})];
+  if(!regs.length)return topoF+'<p class="empty">Nenhum registro deste exercício no período.</p>';
+  if(pts.length>1)desenha=[()=>linha($('#graf'),pts,{cor:'var(--forca)',fmt:br,un,rotulo:evoEx,mel:pior&&mel,pior,nm:TREINO,dica:p=>resumo(p.r)})];
   const mel=pts.reduce((m,p)=>!m||p.v>m.v||(p.v===m.v&&(somaReps(p.r)||0)>(somaReps(m.r)||0))?p:m,null);
+  const pi=pts.reduce((m,p)=>!m||p.v<m.v||(p.v===m.v&&(somaReps(p.r)||0)<(somaReps(m.r)||0))?p:m,null),pior=mel&&pi.v<mel.v?pi:null;
   const dif=pts.length>1?pts[pts.length-1].v-pts[0].v:null;
-  return topo+`<select id="evo" aria-label="Exercício">${nomes.map(n=>`<option${n===evoEx?' selected':''}>${esc(n)}</option>`).join('')}</select>
-  <div class="seg" role="group" aria-label="Medida">${[['carga','Carga'],['reps','Total de repetições']].map(x=>`<button data-a="med" data-v="${x[0]}" aria-pressed="${evoM===x[0]}">${x[1]}</button>`).join('')}</div>
-  ${pts.length?`<dl class="stats"><div><dt>Melhor</dt><dd>${br(mel.v)}${un}<small>${dataBR(mel.d)}</small></dd></div><div><dt>Desde o início</dt><dd>${dif==null?'–':(dif>0?'+':dif<0?'−':'')+br(Math.abs(dif))+un}</dd></div><div><dt>Dias registrados</dt><dd>${pts.length}</dd></div></dl>`:''}
+  return topoF+`<div class="seg" role="group" aria-label="Medida">${[['carga','Carga'],['reps','Total de repetições']].map(x=>`<button data-a="med" data-v="${x[0]}" aria-pressed="${evoM===x[0]}">${x[1]}</button>`).join('')}</div>
+  ${pts.length?vDestaques([['Melhor treino',br(mel.v)+un,dataBR(mel.d)],...(pior?[['Pior treino',br(pior.v)+un,dataBR(pior.d)]]:[]),[evoNT?'No período':'Desde o início',dif==null?'–':(dif>0?'+':dif<0?'−':'')+br(Math.abs(dif))+un,'do primeiro ao último treino'],['Dias registrados',pts.length,'']]):''}
   <div class="card">${pts.length>1?`<h3>${evoM==='carga'?'Carga por treino (kg)':'Repetições somadas por treino'}</h3><div class="graf" id="graf"></div>`:`<p class="tip">${pts.length?'Com mais um treino registrado, o gráfico aparece aqui.':'Nenhum registro deste exercício tem '+(evoM==='carga'?'carga em números.':'repetições anotadas.')}</p>`}</div>
-  <div class="card" style="margin-top:10px"><table><thead><tr><th scope="col">Data</th><th scope="col">Carga</th><th scope="col">Repetições</th><th scope="col">RIR</th></tr></thead><tbody>${regs.map(r=>`<tr><td>${dataBR(r.data)}</td><td>${esc(numero(r.carga)!=null?br(numero(r.carga))+' kg':r.carga||'–')}</td><td>${esc(r.reps.some(Boolean)?r.reps.map(x=>x||'–').join(' / '):'–')}</td><td>${esc(r.rir||'–')}</td></tr>`).join('')}</tbody></table></div>`;
+  <div class="card" style="margin-top:10px"><table><thead><tr><th scope="col">Data</th><th scope="col">Carga</th><th scope="col">Repetições</th><th scope="col">RIR</th></tr></thead><tbody>${regs.map(r=>`<tr><td>${dataBR(r.data)}${pior?tag(r,mel.r,pior.r,TREINO):''}</td><td>${esc(numero(r.carga)!=null?br(numero(r.carga))+' kg':r.carga||'–')}</td><td>${esc(r.reps.some(Boolean)?r.reps.map(x=>x||'–').join(' / '):'–')}</td><td>${esc(r.rir||'–')}</td></tr>`).join('')}</tbody></table></div>`;
 }
 const ligaGrafico=()=>desenha.forEach(f=>f());
-/* o: cor, fmt (valor em texto), un (unidade), rotulo, dica(p), inv (menor valor em cima), passos (intervalos do eixo) */
+/* o: cor, fmt (valor em texto), un (unidade), rotulo, dica(p), inv (menor valor em cima), passos (intervalos do eixo),
+   neg (aceita valores negativos), mel e pior (pontos em destaque, um no alto e outro embaixo) e nm (nomes dos dois) */
 function linha(g,pts,o){
   if(!g)return;
-  const W=g.clientWidth,H=220,L=38,R=16,T=28,B=28,{fmt,un}=o;
+  const W=g.clientWidth,H=o.pior?238:220,L=o.neg?48:38,R=16,T=28,B=o.pior?46:28,{fmt,un}=o;
   const vs=pts.map(p=>p.v),mn=Math.min(...vs),mx=Math.max(...vs),fx=(mx-mn)||Math.max(1,mx*.1);
   const cru=fx/3,pot=10**Math.floor(Math.log10(cru)),passo=(o.passos||[1,2,2.5,5,10].map(k=>k*pot)).find(k=>k>=cru)||Math.ceil(cru/600)*600;
-  const y0=Math.max(0,Math.floor((mn-(mx===mn?passo:0))/passo)*passo),y1=Math.ceil((mx+(mx===mn?passo:0))/passo)*passo;
+  const y0=Math.max(o.neg?-Infinity:0,Math.floor((mn-(mx===mn?passo:0))/passo)*passo),y1=Math.ceil((mx+(mx===mn?passo:0))/passo)*passo;
   const t=p=>+new Date(p.d+'T12:00'),t0=t(pts[0]),t1=t(pts[pts.length-1]);
   const X=p=>L+(t(p)-t0)/(t1-t0)*(W-L-R),Y=v=>T+(o.inv?v-y0:y1-v)/(y1-y0)*(H-T-B),ult=pts[pts.length-1];
   let gr='';for(let v=y0;v<=y1+passo/1e3;v+=passo)gr+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end">${fmt(+v.toFixed(4))}</text>`;
+  const yU=Y(ult.v)+(ult===o.pior||ult!==o.mel&&Y(ult.v)>Y(pts[pts.length-2].v)&&H-B-Y(ult.v)>24?20:-12);
+  /* o valor do último ponto some se for cobrir um destaque, e o nome do destaque some se for bater nesse valor; a tabela traz os dois */
+  const marca=(p,nm,dy)=>{if(!p)return '';const x=X(p),y=Y(p.v),lx=Math.max(L+36,Math.min(W-R-36,x));
+    return `<circle cx="${x}" cy="${y}" r="7" fill="var(--card)" stroke="${o.cor}" stroke-width="3"/>`+(p===ult||!semU&&W-R-lx<110&&Math.abs(y+dy-yU)<16?'':`<text class="v" x="${lx}" y="${y+dy}" text-anchor="middle">${nm}</text>`)};
+  const cobre=p=>p&&p!==ult&&W-R-X(p)<70&&Math.abs(Y(p.v)-yU+4)<20,semU=cobre(o.mel)||cobre(o.pior);
   const curto=d=>dataBR(d).slice(0,pts[0].d.slice(0,4)===ult.d.slice(0,4)?5:10);
   g.innerHTML=`<svg height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.rotulo)}: de ${fmt(pts[0].v)}${un} em ${dataBR(pts[0].d)} a ${fmt(ult.v)}${un} em ${dataBR(ult.d)}">${gr}
    <text x="${L}" y="${H-6}">${curto(pts[0].d)}</text><text x="${W-R}" y="${H-6}" text-anchor="end">${curto(ult.d)}</text>
    <line class="mira" y1="${T}" y2="${H-B}" stroke="var(--edge)" visibility="hidden"/>
    <path d="M${pts.map(p=>X(p).toFixed(1)+' '+Y(p.v).toFixed(1)).join('L')}" fill="none" stroke="${o.cor}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
    ${pts.map((p,i)=>pts.length<=30||i===pts.length-1?`<circle cx="${X(p)}" cy="${Y(p.v)}" r="4.5" fill="${o.cor}" stroke="var(--card)" stroke-width="2"/>`:'').join('')}
-   <text class="v" x="${W-R}" y="${Y(ult.v)+(Y(ult.v)>Y(pts[pts.length-2].v)&&H-B-Y(ult.v)>24?20:-12)}" text-anchor="end">${fmt(ult.v)}${un}</text></svg><div class="dica" hidden></div>`;
+   ${marca(o.mel,o.nm?.[0],-14)}${marca(o.pior,o.nm?.[1],22)}
+   ${semU?'':`<text class="v" x="${W-R}" y="${yU}" text-anchor="end">${ult===o.mel?o.nm[0]+', ':ult===o.pior?o.nm[1]+', ':''}${fmt(ult.v)}${un}</text>`}</svg><div class="dica" hidden></div>`;
   const dc=g.querySelector('.dica'),mi=g.querySelector('.mira');
   const mostra=e=>{const x=e.clientX-g.getBoundingClientRect().left,p=pts.reduce((a,b)=>Math.abs(X(b)-x)<Math.abs(X(a)-x)?b:a);
     dc.textContent=`${dataBR(p.d)}: ${o.dica(p)}`;dc.hidden=false;dc.style.left=Math.max(0,Math.min(W-dc.offsetWidth,X(p)-dc.offsetWidth/2))+'px';
@@ -567,6 +625,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)
 document.addEventListener('change',async e=>{
   if(e.target.id==='fil'){filtro=e.target.value;render();$('#fil')?.focus()}
   if(e.target.id==='per'){evoN=+e.target.value;render();$('#per').focus()}
+  if(e.target.id==='pert'){evoNT=+e.target.value;render();$('#pert').focus()}
+  if(e.target.id==='dis'){evoD=e.target.value;render();$('#dis').focus()}
   if(e.target.id==='evo'){evoEx=e.target.value;render();$('#evo').focus()}
   if(e.target.id==='file'){const f=e.target.files[0];if(!f)return;let o=null;try{o=JSON.parse(await f.text())}catch(x){}
     e.target.value='';if(!valido(o)){toast('Este arquivo não é um backup desta ficha');return}
