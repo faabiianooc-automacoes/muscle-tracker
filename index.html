@@ -58,6 +58,8 @@ h2{font-size:1.35rem;letter-spacing:-.01em}
 .nums .big{font-size:1.02rem}
 .tip{font-size:.92rem;color:var(--mut)}
 .last{font-size:.92rem;margin-top:8px;font-variant-numeric:tabular-nums}
+.prox{font-size:.92rem;margin-top:8px;color:var(--mut)}
+.prox.sobe{background:var(--soft);color:var(--ink);border-radius:10px;padding:9px 12px}
 .act span{white-space:nowrap}
 .pick{border:0;margin:16px 0 0;padding:0;min-width:0}
 .pick legend{font-size:.88rem;font-weight:600;padding:0 0 4px}
@@ -242,6 +244,30 @@ const doDia=d=>S.exercicios.filter(e=>e.dia===d);
 const ordenados=()=>S.registros.map((r,i)=>[r,i]).sort((a,b)=>b[0].data.localeCompare(a[0].data)||b[1]-a[1]).map(x=>x[0]);
 const ultimo=n=>ordenados().find(r=>r.ex===n);
 const resumo=r=>[r.carga&&(/^[\d.,\s]+$/.test(r.carga)?r.carga.trim()+' kg':r.carga),r.reps.some(Boolean)&&r.reps.map(x=>x||'–').join(' / ')+' reps',r.rir&&'RIR '+r.rir].filter(Boolean).join(', ');
+/* Progressão dupla: compara o último registro (u) com a faixa, as séries e o RIR do exercício (e).
+   Devolve null quando a ficha ou o registro não têm números suficientes para decidir. */
+function progressao(e,u){
+  const fx=/^\s*(\d+)\s*(?:(?:[-–—]|a|até)\s*(\d+))?\s*(?:reps?|repetições)?\.?\s*$/i.exec(e.reps||''),series=parseInt(e.series);
+  if(!u||!fx||!(series>0))return null;
+  const feitas=u.reps.filter(Boolean).map(numero),min=+fx[1],topo=+(fx[2]||fx[1]);
+  if(!feitas.length||feitas.includes(null))return null;
+  const alvo=/(\d+)(?:\s*(?:[-–—]|a)\s*\d+)?\s*RIR|RIR\s*(\d+)/i.exec(e.intensidade||''),rirMin=alvo?+(alvo[1]||alvo[2]):null;
+  const rir=/^\s*\d+/.test(u.rir||'')?parseInt(u.rir):null;
+  const p={sobe:false,min,topo,series,rirMin,rir};
+  if(feitas.some(x=>x<topo))return {...p,motivo:'reps'};
+  if(feitas.length<series)return {...p,motivo:'series'};
+  if(rirMin!=null&&rir!=null&&rir<rirMin)return {...p,motivo:'rir'};
+  return {...p,sobe:true};
+}
+function vProxima(e,u){
+  const p=progressao(e,u);if(!p)return '';
+  const todas=p.series>1?`nas ${p.series} séries`:'na série';
+  if(p.sobe)return `<p class="prox sobe"><b>Aumente a carga.</b> Você fez ${p.topo} repetições ou mais ${todas}. Use o menor aumento disponível e recomece perto de ${p.min}.${p.rirMin!=null&&p.rir==null?` Só aumente se terminou com RIR ${p.rirMin} ou mais, porque o RIR não foi anotado.`:''}</p>`;
+  return `<p class="prox"><b>${p.motivo==='reps'?'Mantenha a carga e busque mais repetições.':'Mantenha a carga.'}</b> ${
+    p.motivo==='rir'?`Você chegou a ${p.topo} repetições, mas com RIR ${p.rir}. Aumente quando terminar com RIR ${p.rirMin} ou mais.`
+    :p.motivo==='series'?`Aumente quando completar ${p.topo} repetições ${todas}.`
+    :`Aumente quando chegar a ${p.topo} ${todas}.`}</p>`;
+}
 
 function render(){
   $('#tt').textContent=S.titulo;$('#st').textContent=S.subtitulo;
@@ -258,7 +284,7 @@ function vSemana(){
   ${D.corrida&&D.corrida!==tit?`<p class="corr">${esc(D.corrida)}</p>`:''}<p class="note">${esc(D.obs)}</p>
   ${ex.length?`<ul class="list">${ex.map(e=>{const u=ultimo(e.nome);return `<li class="card"><h3>${esc(e.nome)}</h3>
    <dl class="nums">${[['Séries',e.series],['Repetições',e.reps],['Descanso',e.descanso],['Intensidade',e.intensidade]].map(x=>`<div><dt>${x[0]}</dt><dd>${esc(x[1]||'–')}</dd></div>`).join('')}</dl>
-   <p class="tip">${esc(e.dica)}</p>${u?`<p class="last"><b>Último (${dataBR(u.data).slice(0,5)}):</b> ${esc(resumo(u)||'sem números')}</p>`:''}
+   <p class="tip">${esc(e.dica)}</p>${u?`<p class="last"><b>Último (${dataBR(u.data).slice(0,5)}):</b> ${esc(resumo(u)||'sem números')}</p>`:''}${vProxima(e,u)}
    <div class="act"><button class="p" data-a="reg" data-v="${esc(e.id)}">Registrar</button><span><button class="t" data-a="eex" data-v="${esc(e.id)}" aria-label="Editar ${esc(e.nome)}">Editar</button><button class="t d" data-a="rem" data-v="${esc(e.id)}" aria-label="Remover ${esc(e.nome)}">Remover</button></span></div></li>`}).join('')}</ul>`:'<p class="empty">Monte o treino deste dia: copie o de outro dia e ajuste, ou adicione os exercícios um a um.</p>'}
   <div class="foot"><button class="p" data-a="eex">Adicionar exercício</button><button data-a="cop">Copiar de outro dia</button></div>${ex.length?`<div class="foot"><button class="t d" data-a="limpa">Limpar exercícios do dia</button></div>`:''}`;
 }
