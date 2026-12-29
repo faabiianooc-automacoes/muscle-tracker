@@ -1,4 +1,4 @@
-/* Copia as corridas do Garmin Connect para o Firestore do app.
+/* Copia as corridas e as sessões de força do Garmin Connect para o Firestore do app.
    Roda no GitHub Actions. O repositório é público, e os logs também: nunca imprima chaves,
    respostas das APIs nem dados das atividades. Só contagens e nomes de campos. */
 import { createSign } from 'node:crypto';
@@ -45,23 +45,25 @@ export async function atividades(token, desde, ate, pausa) {
   }
 }
 
-/* Devolve o registro no formato do app, ou null se não for uma corrida com distância e tempo. */
+/* Devolve o registro no formato do app, ou null se não for corrida com distância e tempo nem sessão de força com tempo. */
 const inteiro = n => Number.isFinite(n) && n > 0 ? Math.round(n) : null;
-export function corrida(a) {
+export function registro(a) {
   const tipo = a.activityType?.typeKey, falta = [];
   if (typeof tipo !== 'string') falta.push('activityType.typeKey');
-  else if (!/(^|_)run(ning)?(_|$)/.test(tipo)) return null;
+  const forca = tipo === 'strength_training';
+  if (typeof tipo === 'string' && !forca && !/(^|_)run(ning)?(_|$)/.test(tipo)) return null;
   if (!/^\d+$/.test(String(a.activityId))) falta.push('activityId');
   const m = /^(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d)/.exec(a.startTimeLocal ?? '');
   if (!m) falta.push('startTimeLocal');
-  if (!('distance' in a)) falta.push('distance');
+  if (!forca && !('distance' in a)) falta.push('distance');
   if (!('duration' in a) && !('movingDuration' in a)) falta.push('duration');
   if (falta.length) throw new Error(`O Garmin mudou o formato das atividades. Faltam: ${falta.join(', ')}. Campos recebidos: ${Object.keys(a).join(', ')}`);
-  const distanciaM = inteiro(a.distance), tempoS = inteiro(a.movingDuration) ?? inteiro(a.duration);
-  if (!distanciaM || !tempoS) return null;
+  /* Na musculação, o tempo em movimento do relógio deixa de fora o descanso entre as séries. */
+  const distanciaM = inteiro(a.distance), tempoS = (forca ? null : inteiro(a.movingDuration)) ?? inteiro(a.duration) ?? inteiro(a.movingDuration);
+  if (!tempoS || !forca && !distanciaM) return null;
   const r = {
-    id: 'garmin-' + a.activityId, tipo: 'corrida', ex: 'Corrida', reps: [], data: m[1],
-    dia: DIAS[new Date(m[1] + 'T00:00:00Z').getUTCDay()], hora: m[2], distanciaM, tempoS, esforco: null, obs: '', origem: 'garmin',
+    id: 'garmin-' + a.activityId, tipo: forca ? 'forca' : 'corrida', ex: forca ? 'Musculação' : 'Corrida', reps: [], data: m[1],
+    dia: DIAS[new Date(m[1] + 'T00:00:00Z').getUTCDay()], hora: m[2], ...(forca ? {} : { distanciaM }), tempoS, esforco: null, obs: '', origem: 'garmin',
   };
   if (typeof a.activityName === 'string' && a.activityName) r.titulo = a.activityName;
   if (inteiro(a.averageHR)) r.fcMedia = inteiro(a.averageHR);
@@ -69,15 +71,15 @@ export function corrida(a) {
   return r;
 }
 
-/* Só entra corrida nova. Importada antes não volta, mesmo que tenha sido apagada no app.
+/* Só entra atividade nova. Importada antes não volta, mesmo que tenha sido apagada no app.
    Uma corrida digitada à mão vale por uma do Garmin no mesmo dia com distância até 10% diferente. */
-export function escolhe(corridas, noApp, importadas) {
+export function escolhe(lidas, noApp, importadas) {
   const ja = new Set([...importadas, ...noApp.map(r => r.id)]);
   const manuais = noApp.filter(r => r.tipo === 'corrida' && r.origem !== 'garmin');
   const novas = [];
   let repetidas = 0;
-  for (const c of corridas) {
-    const i = manuais.findIndex(r => r.data === c.data && Math.abs(r.distanciaM - c.distanciaM) <= c.distanciaM * .1);
+  for (const c of lidas) {
+    const i = c.tipo !== 'corrida' ? -1 : manuais.findIndex(r => r.data === c.data && Math.abs(r.distanciaM - c.distanciaM) <= c.distanciaM * .1);
     if (i >= 0) manuais.splice(i, 1);
     if (ja.has(c.id)) continue;
     if (i >= 0) repetidas++; else novas.push(c);
@@ -125,7 +127,7 @@ export function banco(projeto, token, base = 'https://firestore.googleapis.com')
       } })).json();
       return l.filter(x => x.document).map(x => objeto(x.document));
     },
-    /* Corridas e estado vão juntos: ou grava tudo, ou nada. */
+    /* Atividades e estado vão juntos: ou grava tudo, ou nada. */
     async grava(uid, novas, estado) {
       const nome = c => `${raiz}/usuarios/${uid}/${c}`;
       await pede('(gravação)', ':commit', { writes: [
@@ -136,20 +138,22 @@ export function banco(projeto, token, base = 'https://firestore.googleapis.com')
   };
 }
 
+/* Aumente ao incluir um tipo de atividade: a próxima execução relê os 12 meses. */
+const VERSAO = 2;
 export async function sincroniza({ chave, db, uid, desde, hoje, pausa }) {
   uid ||= await db.usuario();
   const estado = await db.estado(uid), importadas = estado?.ids ?? [];
-  desde ||= estado?.ultima ? menosDias(estado.ultima, 14) : menosDias(hoje, 365);
+  desde ||= estado?.ultima && estado.versao === VERSAO ? menosDias(estado.ultima, 14) : menosDias(hoje, 365);
   /* O fuso do Fabiano pode estar um dia atrás ou à frente do UTC. */
   const lista = await atividades(await tokenGarmin(chave, pausa), desde, menosDias(hoje, -1), pausa);
-  const corridas = lista.map(corrida).filter(Boolean).sort((a, b) => a.data < b.data ? -1 : 1);
-  const { novas, repetidas } = escolhe(corridas, await db.registros(uid, desde), importadas);
+  const lidas = lista.map(registro).filter(Boolean).sort((a, b) => a.data < b.data ? -1 : 1);
+  const { novas, repetidas } = escolhe(lidas, await db.registros(uid, desde), importadas);
   for (let i = 0; i === 0 || i < novas.length; i += 400) {
     const lote = novas.slice(i, i + 400);
     importadas.push(...lote.map(r => r.id));
-    await db.grava(uid, lote, { ids: importadas, ultima: hoje });
+    await db.grava(uid, lote, { ids: importadas, ultima: hoje, versao: VERSAO });
   }
-  return { atividades: lista.length, corridas: corridas.length, novas: novas.length, repetidas };
+  return { atividades: lista.length, corridas: lidas.filter(r => r.tipo === 'corrida').length, forca: lidas.filter(r => r.tipo === 'forca').length, novas: novas.length, repetidas };
 }
 
 async function principal() {
@@ -161,7 +165,7 @@ async function principal() {
   if (desde && !/^\d{4}-\d\d-\d\d$/.test(desde)) throw new Error('A data inicial precisa ser AAAA-MM-DD.');
   const db = banco(conta.project_id, await tokenGoogle(conta));
   const r = await sincroniza({ chave: chave.trim(), db, uid: uid?.trim(), desde, hoje: new Date().toISOString().slice(0, 10) });
-  console.log(`Atividades lidas: ${r.atividades}. Corridas: ${r.corridas}. Novas no app: ${r.novas}. Já digitadas à mão: ${r.repetidas}.`);
+  console.log(`Atividades lidas: ${r.atividades}. Corridas: ${r.corridas}. Força: ${r.forca}. Novas no app: ${r.novas}. Já digitadas à mão: ${r.repetidas}.`);
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href)
   principal().catch(e => { console.error('::error::' + e.message); process.exitCode = 1; });
