@@ -1,0 +1,28 @@
+name: Sincronizar Garmin
+on:
+  schedule:
+    - cron: '23 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      desde:
+        description: 'Buscar desde (AAAA-MM-DD). Vazio: só o que falta.'
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: garmin
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node scripts/garmin-sync.mjs
+        env:
+          GARMIN_API_KEY: ${{ secrets.GARMIN_API_KEY }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_UID: ${{ secrets.FIREBASE_UID }}
+          DESDE: ${{ inputs.desde }}

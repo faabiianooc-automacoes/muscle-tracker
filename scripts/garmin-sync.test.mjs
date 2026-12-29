@@ -1,0 +1,88 @@
+/* node --test scripts/garmin-sync.test.mjs
+   Com FIRESTORE_EMULATOR_HOST definido, testa também a gravação de verdade no emulador. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { generateKeyPairSync, createVerify } from 'node:crypto';
+import { banco, corrida, escolhe, sincroniza, tokenGarmin, tokenGoogle } from './garmin-sync.mjs';
+
+const ativ = (id, o = {}) => ({ activityId: id, activityName: 'Corrida leve', activityType: { typeKey: 'running' }, startTimeLocal: '2026-12-27 06:40:11', distance: 8012.4, duration: 2900.7, movingDuration: 2850.2, averageHR: 148, maxHR: 171, ...o });
+const semPausa = () => {};
+const real = globalThis.fetch;
+function garmin(t, lista, vistos = []) {
+  t.mock.method(globalThis, 'fetch', async (url, op) => {
+    const u = new URL(url);
+    if (u.hostname !== 'personal.connectapi.garmin.com') return real(url, op);
+    vistos.push({ u, op });
+    if (u.pathname.endsWith('/token')) return new Response('jwt\n');
+    const i = +u.searchParams.get('start');
+    return Response.json(lista.slice(i, i + 2));
+  });
+  return vistos;
+}
+
+test('converte a corrida para o formato do app', () => {
+  assert.deepEqual(corrida(ativ(1)), { id: 'garmin-1', tipo: 'corrida', ex: 'Corrida', reps: [], data: '2026-12-27', dia: 'Domingo', hora: '06:40', distanciaM: 8012, tempoS: 2850, esforco: null, obs: '', origem: 'garmin', titulo: 'Corrida leve', fcMedia: 148, fcMax: 171 });
+  assert.equal(corrida(ativ(1, { movingDuration: null, averageHR: null })).tempoS, 2901);
+});
+test('aceita só corrida com distância', () => {
+  for (const k of ['trail_running', 'treadmill_running', 'virtual_run']) assert.ok(corrida(ativ(1, { activityType: { typeKey: k } })), k);
+  for (const k of ['strength_training', 'cycling', 'walking']) assert.equal(corrida(ativ(1, { activityType: { typeKey: k } })), null, k);
+  assert.equal(corrida(ativ(1, { distance: 0 })), null);
+});
+test('formato inesperado falha mostrando nomes de campos, sem valores', () => {
+  const { distance, ...a } = ativ(1);
+  assert.throws(() => corrida(a), e => /Faltam: distance/.test(e.message) && !/Corrida leve|148/.test(e.message));
+});
+test('não repete importada, apagada nem digitada à mão', () => {
+  const c = [1, 2, 3, 4].map(i => corrida(ativ(i, { distance: i * 3000 })));
+  const manual = { id: 'x', tipo: 'corrida', origem: 'manual', data: '2026-12-27', distanciaM: 9300 };
+  const r = escolhe(c, [c[0], manual, { id: 'y', ex: 'Supino', data: '2026-12-27' }], ['garmin-2']);
+  assert.deepEqual([r.novas.map(x => x.id), r.repetidas], [['garmin-4'], 1]);
+});
+test('uma corrida à mão vale por uma só do Garmin', () => {
+  const c = [corrida(ativ(1)), corrida(ativ(2))];
+  assert.equal(escolhe(c, [{ id: 'x', tipo: 'corrida', origem: 'manual', data: '2026-12-27', distanciaM: 8000 }], []).novas.length, 1);
+});
+test('chave recusada explica o que fazer e não aparece no erro', async t => {
+  t.mock.method(globalThis, 'fetch', async () => new Response('segredo', { status: 401 }));
+  await assert.rejects(tokenGarmin('segredo', semPausa), e => /GARMIN_API_KEY/.test(e.message) && !/segredo\b(?! GARMIN)/.test(e.message));
+});
+test('espera e tenta de novo quando o Garmin limita os pedidos', async t => {
+  let n = 0;
+  t.mock.method(globalThis, 'fetch', async () => ++n < 3 ? new Response('', { status: 429 }) : new Response('jwt'));
+  assert.equal(await tokenGarmin('k', semPausa), 'jwt');
+});
+test('assina o pedido de token do Google', async t => {
+  const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  t.mock.method(globalThis, 'fetch', async (url, op) => {
+    const [a, b, s] = op.body.get('assertion').split('.');
+    assert.ok(createVerify('RSA-SHA256').update(a + '.' + b).verify(publicKey, s, 'base64url'));
+    assert.equal(JSON.parse(Buffer.from(b, 'base64url')).iss, 'a@b');
+    return Response.json({ access_token: 'ok' });
+  });
+  assert.equal(await tokenGoogle({ client_email: 'a@b', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) }), 'ok');
+});
+
+const host = process.env.FIRESTORE_EMULATOR_HOST;
+test('sincroniza no Firestore, sem trazer de volta nem sobrescrever', { skip: !host && 'sem emulador' }, async t => {
+  const projeto = 'demo-' + Date.now(), base = 'http://' + host, db = banco(projeto, 'owner', base);
+  const doc = (id, metodo, fields) => real(`${base}/v1/projects/${projeto}/databases/(default)/documents/usuarios/u1/registros/${id}`, { method: metodo, headers: { Authorization: 'Bearer owner' }, body: fields && JSON.stringify({ fields }) });
+  await assert.rejects(db.usuario(), /Nenhuma conta/);
+  await doc('supino', 'PATCH', { ex: { stringValue: 'Supino' }, data: { stringValue: '2026-12-20' }, reps: { arrayValue: {} } });
+  const lista = [ativ(1), ativ(2, { activityType: { typeKey: 'strength_training' } }), ativ(3, { distance: 5000 })];
+  const vistos = garmin(t, lista), roda = () => sincroniza({ chave: 'k', db, hoje: '2026-12-29', pausa: semPausa });
+  assert.deepEqual(await roda(), { atividades: 3, corridas: 2, novas: 2, repetidas: 0 });
+  assert.equal(vistos[1].u.searchParams.get('startDate'), '2025-12-29');
+  const { id, ...esperado } = corrida(lista[0]);
+  const lido = (await db.registros('u1', '2026-01-01')).find(r => r.id === id);
+  assert.deepEqual(lido, { ...esperado, id });
+  await doc('garmin-1', 'DELETE');
+  await doc('garmin-3?updateMask.fieldPaths=esforco', 'PATCH', { esforco: { integerValue: '7' } });
+  lista.push(ativ(4, { distance: 3000 }));
+  assert.equal((await roda()).novas, 1);
+  assert.equal(vistos.at(-1).u.searchParams.get('startDate'), '2026-12-15');
+  const fim = await db.registros('u1', '2026-01-01');
+  assert.deepEqual(fim.map(r => r.id).sort(), ['garmin-3', 'garmin-4', 'supino']);
+  assert.equal(fim.find(r => r.id === 'garmin-3').esforco, 7);
+  assert.equal((await roda()).novas, 0);
+});
