@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
-import { banco, corrida, escolhe, sincroniza, tokenGarmin, tokenGoogle } from './garmin-sync.mjs';
+import { banco, registro, escolhe, sincroniza, tokenGarmin, tokenGoogle } from './garmin-sync.mjs';
 
 const ativ = (id, o = {}) => ({ activityId: id, activityName: 'Corrida leve', activityType: { typeKey: 'running' }, startTimeLocal: '2026-12-27 06:40:11', distance: 8012.4, duration: 2900.7, movingDuration: 2850.2, averageHR: 148, maxHR: 171, ...o });
 const semPausa = () => {};
@@ -21,26 +21,31 @@ function garmin(t, lista, vistos = []) {
 }
 
 test('converte a corrida para o formato do app', () => {
-  assert.deepEqual(corrida(ativ(1)), { id: 'garmin-1', tipo: 'corrida', ex: 'Corrida', reps: [], data: '2026-12-27', dia: 'Domingo', hora: '06:40', distanciaM: 8012, tempoS: 2850, esforco: null, obs: '', origem: 'garmin', titulo: 'Corrida leve', fcMedia: 148, fcMax: 171 });
-  assert.equal(corrida(ativ(1, { movingDuration: null, averageHR: null })).tempoS, 2901);
+  assert.deepEqual(registro(ativ(1)), { id: 'garmin-1', tipo: 'corrida', ex: 'Corrida', reps: [], data: '2026-12-27', dia: 'Domingo', hora: '06:40', distanciaM: 8012, tempoS: 2850, esforco: null, obs: '', origem: 'garmin', titulo: 'Corrida leve', fcMedia: 148, fcMax: 171 });
+  assert.equal(registro(ativ(1, { movingDuration: null, averageHR: null })).tempoS, 2901);
+});
+test('converte a sessão de força, sem exigir distância', () => {
+  const { distance, ...a } = ativ(5, { activityName: 'Força', activityType: { typeKey: 'strength_training' }, movingDuration: 900, duration: 3300.4 });
+  assert.deepEqual(registro(a), { id: 'garmin-5', tipo: 'forca', ex: 'Musculação', reps: [], data: '2026-12-27', dia: 'Domingo', hora: '06:40', tempoS: 3300, esforco: null, obs: '', origem: 'garmin', titulo: 'Força', fcMedia: 148, fcMax: 171 });
+  assert.equal(escolhe([registro(a)], [{ id: 'x', tipo: 'corrida', origem: 'manual', data: '2026-12-27', distanciaM: 8000 }], []).novas.length, 1);
 });
 test('aceita só corrida com distância', () => {
-  for (const k of ['trail_running', 'treadmill_running', 'virtual_run']) assert.ok(corrida(ativ(1, { activityType: { typeKey: k } })), k);
-  for (const k of ['strength_training', 'cycling', 'walking']) assert.equal(corrida(ativ(1, { activityType: { typeKey: k } })), null, k);
-  assert.equal(corrida(ativ(1, { distance: 0 })), null);
+  for (const k of ['trail_running', 'treadmill_running', 'virtual_run']) assert.ok(registro(ativ(1, { activityType: { typeKey: k } })), k);
+  for (const k of ['cycling', 'walking', 'indoor_cardio']) assert.equal(registro(ativ(1, { activityType: { typeKey: k } })), null, k);
+  assert.equal(registro(ativ(1, { distance: 0 })), null);
 });
 test('formato inesperado falha mostrando nomes de campos, sem valores', () => {
   const { distance, ...a } = ativ(1);
-  assert.throws(() => corrida(a), e => /Faltam: distance/.test(e.message) && !/Corrida leve|148/.test(e.message));
+  assert.throws(() => registro(a), e => /Faltam: distance/.test(e.message) && !/Corrida leve|148/.test(e.message));
 });
 test('não repete importada, apagada nem digitada à mão', () => {
-  const c = [1, 2, 3, 4].map(i => corrida(ativ(i, { distance: i * 3000 })));
+  const c = [1, 2, 3, 4].map(i => registro(ativ(i, { distance: i * 3000 })));
   const manual = { id: 'x', tipo: 'corrida', origem: 'manual', data: '2026-12-27', distanciaM: 9300 };
   const r = escolhe(c, [c[0], manual, { id: 'y', ex: 'Supino', data: '2026-12-27' }], ['garmin-2']);
   assert.deepEqual([r.novas.map(x => x.id), r.repetidas], [['garmin-4'], 1]);
 });
 test('uma corrida à mão vale por uma só do Garmin', () => {
-  const c = [corrida(ativ(1)), corrida(ativ(2))];
+  const c = [registro(ativ(1)), registro(ativ(2))];
   assert.equal(escolhe(c, [{ id: 'x', tipo: 'corrida', origem: 'manual', data: '2026-12-27', distanciaM: 8000 }], []).novas.length, 1);
 });
 test('chave recusada explica o que fazer e não aparece no erro', async t => {
@@ -71,9 +76,9 @@ test('sincroniza no Firestore, sem trazer de volta nem sobrescrever', { skip: !h
   await doc('supino', 'PATCH', { ex: { stringValue: 'Supino' }, data: { stringValue: '2026-12-20' }, reps: { arrayValue: {} } });
   const lista = [ativ(1), ativ(2, { activityType: { typeKey: 'strength_training' } }), ativ(3, { distance: 5000 })];
   const vistos = garmin(t, lista), roda = () => sincroniza({ chave: 'k', db, hoje: '2026-12-29', pausa: semPausa });
-  assert.deepEqual(await roda(), { atividades: 3, corridas: 2, novas: 2, repetidas: 0 });
+  assert.deepEqual(await roda(), { atividades: 3, corridas: 2, forca: 1, novas: 3, repetidas: 0 });
   assert.equal(vistos[1].u.searchParams.get('startDate'), '2025-12-29');
-  const { id, ...esperado } = corrida(lista[0]);
+  const { id, ...esperado } = registro(lista[0]);
   const lido = (await db.registros('u1', '2026-01-01')).find(r => r.id === id);
   assert.deepEqual(lido, { ...esperado, id });
   await doc('garmin-1', 'DELETE');
@@ -82,7 +87,13 @@ test('sincroniza no Firestore, sem trazer de volta nem sobrescrever', { skip: !h
   assert.equal((await roda()).novas, 1);
   assert.equal(vistos.at(-1).u.searchParams.get('startDate'), '2026-12-15');
   const fim = await db.registros('u1', '2026-01-01');
-  assert.deepEqual(fim.map(r => r.id).sort(), ['garmin-3', 'garmin-4', 'supino']);
+  assert.deepEqual(fim.map(r => r.id).sort(), ['garmin-2', 'garmin-3', 'garmin-4', 'supino']);
   assert.equal(fim.find(r => r.id === 'garmin-3').esforco, 7);
   assert.equal((await roda()).novas, 0);
+  /* estado gravado antes de existir a força: relê os 12 meses e a apagada continua fora */
+  await db.grava('u1', [], { ids: ['garmin-1', 'garmin-3', 'garmin-4'], ultima: '2026-12-29' });
+  await doc('garmin-2', 'DELETE');
+  assert.equal((await roda()).novas, 1);
+  assert.equal(vistos.at(-1).u.searchParams.get('startDate'), '2025-12-29');
+  assert.ok(!(await db.registros('u1', '2026-01-01')).some(r => r.id === 'garmin-1'));
 });
