@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Treino">
+<meta name="theme-color" content="#FFFFFF">
+<title>Ficha de musculação</title>
+<style>
+:root{color-scheme:light dark;
+--bg:#F6F7F7;--card:#fff;--ink:#26302F;--mut:#5F6B69;--line:#E0E4E3;--head:#fff;--act:#3F6660;--on:#fff;--soft:#E4ECEA;--field:#fff;--edge:#8A9694;--bad:#9C4640}
+@media(prefers-color-scheme:dark){:root{--bg:#151918;--card:#1D2322;--ink:#E3E8E7;--mut:#9CA8A6;--line:#2F3736;--head:#1D2322;--act:#9CC2BB;--on:#15211F;--soft:#2A3835;--field:#171C1B;--edge:#6C7876;--bad:#E3A09A}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{text-wrap:balance;line-height:1.2}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:8px 14px;font-weight:600}
+button{white-space:nowrap}.top button,.log button{flex:none}.log>div,.top h2{min-width:0}.foot:empty{display:none}
+button.p{background:var(--act);border-color:var(--act);color:var(--on)}
+button.t{border-color:transparent;background:none;color:var(--act);padding:8px 10px}
+button.d{color:var(--bad)}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.w{max-width:760px;margin:auto;padding-left:16px;padding-right:16px}
+header{background:var(--head);border-bottom:1px solid var(--line);padding:calc(14px + env(safe-area-inset-top)) 0 14px}
+header .w{display:flex;gap:12px;align-items:center}
+header div div{flex:1;min-width:0}
+h1{font-size:1.15rem}
+header p{font-size:.84rem;color:var(--mut);margin-top:3px}
+header button{flex:none}
+#alert{background:#F3EAD3;color:#4A3D1C;padding:10px 0;font-size:.92rem}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:16px 0 12px}
+.week button{border:1px solid transparent;background:none;padding:8px 0;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;font-size:.84rem;color:var(--mut)}
+.week i{width:18px;height:4px;border-radius:2px;background:var(--act)}
+.week .run i{background:none;border:1px solid var(--edge)}
+.week [aria-pressed=true]{background:var(--soft);color:var(--ink);font-weight:700}
+.key{display:flex;gap:18px;font-size:.8rem;color:var(--mut)}
+.key span{display:flex;align-items:center;gap:7px}
+.key i{width:18px;height:4px;border-radius:2px;background:var(--act)}
+.key .run i{background:none;border:1px solid var(--edge)}
+.top{display:flex;align-items:flex-start;gap:8px;justify-content:space-between;margin:20px 0 6px}
+h2{font-size:1.35rem;letter-spacing:-.01em}
+.note{color:var(--mut);max-width:62ch}
+.corr{font-weight:600;margin-bottom:4px}
+.list{list-style:none;margin:16px 0;padding:0;display:grid;gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;overflow-wrap:anywhere}
+.card h3{font-size:1.08rem}
+.nums{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:10px;margin:12px 0}
+.nums dt{font-size:.78rem;color:var(--mut)}
+.nums dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+.nums .big{font-size:1.02rem}
+.tip{font-size:.92rem;color:var(--mut)}
+.last{font-size:.92rem;margin-top:8px;font-variant-numeric:tabular-nums}
+.act{display:flex;gap:8px;margin-top:12px;justify-content:space-between}
+.empty{padding:28px 16px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:14px;margin:16px 0}
+.date{font-weight:700;margin:20px 0 8px}
+.log{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+.log p{font-variant-numeric:tabular-nums}
+nav{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:6px 0 calc(6px + env(safe-area-inset-bottom));z-index:2}
+nav .w{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+nav button{border:0;color:var(--mut);background:none}
+nav [aria-current]{background:var(--soft);color:var(--ink)}
+dialog{border:0;border-radius:16px;background:var(--card);color:var(--ink);width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 32px);padding:18px;overflow:auto}
+dialog::backdrop{background:#0009}
+dialog h2{font-size:1.25rem;margin-bottom:14px}
+.f{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.f label{grid-column:span 6;font-size:.88rem;font-weight:600;display:grid;gap:4px;align-content:end;min-width:0}
+.f .h{grid-column:span 3}.f .q{grid-column:span 2}
+input,select,textarea{width:100%;min-width:0;min-height:46px;border:1px solid var(--edge);border-radius:9px;background:var(--field);padding:9px 11px;font-size:16px;font-weight:400}
+textarea{resize:vertical;min-height:96px}
+.foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.foot .p{flex:1}
+.menu{display:grid;gap:8px}
+.menu button{text-align:left}
+.menu p{font-size:.88rem;color:var(--mut)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:8px;z-index:3;width:max-content;max-width:calc(100vw - 24px);min-height:48px}
+#toast button{background:none;border:0;text-decoration:underline;color:inherit}
+</style>
+</head>
+<body>
+<header><div class="w"><div><h1 id="tt"></h1><p id="st"></p></div><button data-a="menu">Opções</button></div></header>
+<div id="alert" role="alert" hidden><div class="w"></div></div>
+<main class="w" id="m"></main>
+<nav aria-label="Seções"><div class="w"><button data-a="tab" data-v="semana">Semana</button><button data-a="tab" data-v="registro">Registro</button><button data-a="tab" data-v="guia">Orientações</button></div></nav>
+<dialog id="dlg" aria-labelledby="dt"></dialog>
+<div id="toast" role="status" hidden></div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<script>
+const PADRAO = {"titulo": "Ficha de musculação: ênfase em ombros, trapézio e peito", "subtitulo": "Estrutura inicial de 8 semanas, sessões de aproximadamente 45–60 min", "dias": {"Segunda": {"sessao": "Peito + ombros (prioridade)", "corrida": "", "obs": "Sessão prioritária; evitar acrescentar séries extras no início."}, "Terça": {"sessao": "", "corrida": "Corrida 1 – qualidade/ritmo", "obs": "Ajuste intensidade conforme planilha de corrida; não transformar toda corrida em tiro."}, "Quarta": {"sessao": "Pernas completas", "corrida": "", "obs": "Se as pernas estiverem muito fatigadas, reduza uma série por exercício ou ajuste a corrida seguinte."}, "Quinta": {"sessao": "Costas + trapézio + bíceps", "corrida": "", "obs": "Costas em volume moderado; trapézio recebe trabalho direto."}, "Sexta": {"sessao": "", "corrida": "Corrida 2 – leve/moderada", "obs": "Preferir ritmo conversável se houver fadiga das pernas."}, "Sábado": {"sessao": "Peito + ombros + trapézio + braços", "corrida": "", "obs": "Sessão de especialização, sem levar todas as séries à falha."}, "Domingo": {"sessao": "", "corrida": "Corrida 3 – leve/longa", "obs": "Manter fácil; se a recuperação estiver ruim, trocar por descanso."}}, "exercicios": [{"id": "e0", "dia": "Segunda", "nome": "Supino inclinado com halteres", "series": "3", "reps": "6–10", "descanso": "120–150 s", "intensidade": "2 RIR", "dica": "Séries leves de aquecimento antes das séries válidas."}, {"id": "e1", "dia": "Segunda", "nome": "Supino reto na máquina ou com barra", "series": "3", "reps": "8–12", "descanso": "90–120 s", "intensidade": "1–2 RIR", "dica": "Escolha a variação em que mantenha melhor controle."}, {"id": "e2", "dia": "Segunda", "nome": "Elevação lateral na polia", "series": "3", "reps": "12–20", "descanso": "60–90 s", "intensidade": "1–2 RIR", "dica": "Não use impulso; conduza o movimento pelo cotovelo."}, {"id": "e3", "dia": "Segunda", "nome": "Crucifixo na máquina", "series": "2", "reps": "10–15", "descanso": "60–90 s", "intensidade": "1–2 RIR", "dica": "Amplitude confortável, sem forçar a articulação."}, {"id": "e4", "dia": "Segunda", "nome": "Elevação lateral com halteres", "series": "2", "reps": "12–20", "descanso": "60 s", "intensidade": "1–2 RIR", "dica": "Pode usar amplitude controlada e carga moderada."}, {"id": "e5", "dia": "Quarta", "nome": "Leg press", "series": "3", "reps": "8–12", "descanso": "120 s", "intensidade": "2 RIR", "dica": "Evite encurtar a amplitude para aumentar a carga."}, {"id": "e6", "dia": "Quarta", "nome": "Cadeira extensora", "series": "2", "reps": "10–15", "descanso": "60–90 s", "intensidade": "1–2 RIR", "dica": "Pausa breve no topo se confortável."}, {"id": "e7", "dia": "Quarta", "nome": "Mesa flexora", "series": "3", "reps": "10–15", "descanso": "60–90 s", "intensidade": "1–2 RIR", "dica": "Controle a volta do movimento."}, {"id": "e8", "dia": "Quarta", "nome": "Levantamento terra romeno com halteres", "series": "2", "reps": "8–12", "descanso": "120 s", "intensidade": "2–3 RIR", "dica": "Só mantenha se dominar a técnica e não houver desconforto."}, {"id": "e9", "dia": "Quarta", "nome": "Panturrilha em pé ou sentado", "series": "3", "reps": "10–15", "descanso": "60 s", "intensidade": "1–2 RIR", "dica": "Use amplitude completa e controlada."}, {"id": "e10", "dia": "Quinta", "nome": "Puxada alta (pegada confortável)", "series": "3", "reps": "8–12", "descanso": "90–120 s", "intensidade": "1–2 RIR", "dica": "Sem balançar o tronco."}, {"id": "e11", "dia": "Quinta", "nome": "Remada com apoio no peito", "series": "3", "reps": "8–12", "descanso": "90–120 s", "intensidade": "1–2 RIR", "dica": "Apoio reduz compensações do tronco."}, {"id": "e12", "dia": "Quinta", "nome": "Encolhimento com halteres", "series": "3", "reps": "10–15", "descanso": "60–90 s", "intensidade": "1–2 RIR", "dica": "Eleve os ombros verticalmente; não faça círculos."}, {"id": "e13", "dia": "Quinta", "nome": "Face pull", "series": "2", "reps": "12–20", "descanso": "60 s", "intensidade": "2 RIR", "dica": "Puxe em direção à altura do rosto, sem exagerar na carga."}, {"id": "e14", "dia": "Quinta", "nome": "Rosca direta", "series": "2", "reps": "8–12", "descanso": "60–90 s", "intensidade": "1–2 RIR", "dica": "Sem balanço do quadril."}, {"id": "e15", "dia": "Sábado", "nome": "Supino convergente ou máquina", "series": "3", "reps": "8–12", "descanso": "90–120 s", "intensidade": "1–2 RIR", "dica": "Segundo estímulo de peito da semana."}, {"id": "e16", "dia": "Sábado", "nome": "Desenvolvimento na máquina", "series": "2", "reps": "8–12", "descanso": "90 s", "intensidade": "2 RIR", "dica": "Não force amplitude dolorosa; omita se causar desconforto."}, {"id": "e17", "dia": "Sábado", "nome": "Elevação lateral (máquina ou polia)", "series": "3", "reps": "12–20", "descanso": "60–90 s", "intensidade": "1–2 RIR", "dica": "Priorize execução estável e progressão de repetições."}, {"id": "e18", "dia": "Sábado", "nome": "Crucifixo inverso na máquina", "series": "2", "reps": "12–20", "descanso": "60 s", "intensidade": "1–2 RIR", "dica": "Foco no deltoide posterior."}, {"id": "e19", "dia": "Sábado", "nome": "Encolhimento na máquina ou barra", "series": "3", "reps": "10–15", "descanso": "60–90 s", "intensidade": "1–2 RIR", "dica": "Segure brevemente no topo sem girar os ombros."}, {"id": "e20", "dia": "Sábado", "nome": "Tríceps na corda", "series": "2", "reps": "10–15", "descanso": "60 s", "intensidade": "1–2 RIR", "dica": "Cotovelos relativamente estáveis."}, {"id": "e21", "dia": "Sábado", "nome": "Rosca martelo", "series": "2", "reps": "10–15", "descanso": "60 s", "intensidade": "1–2 RIR", "dica": "Pode alternar com tríceps para economizar tempo."}], "guia": [{"id": "g0", "tema": "Objetivo", "texto": "Prioridade equilibrada entre peito, ombros e trapézio, com ênfase adicional na largura dos ombros (deltoide lateral) e no volume do trapézio."}, {"id": "g1", "tema": "Duração", "texto": "Use como bloco inicial de 8 semanas. Reavalie cargas, execução, medidas e recuperação ao final."}, {"id": "g2", "tema": "Aquecimento", "texto": "Faça 5–7 min de aquecimento geral se necessário e 1–3 séries progressivas leves do primeiro exercício. Séries de aquecimento não contam como séries válidas."}, {"id": "g3", "tema": "RIR", "texto": "RIR 2 significa terminar a série sentindo que ainda conseguiria fazer cerca de 2 repetições com boa técnica. Compostos: em geral 1–3 RIR; isoladores: 1–2 RIR."}, {"id": "g4", "tema": "Progressão dupla", "texto": "Mantenha a carga até alcançar o topo da faixa de repetições em todas as séries com técnica e RIR previstos. Depois aumente a carga pelo menor incremento disponível e recomece perto do limite inferior."}, {"id": "g5", "tema": "Falha muscular", "texto": "Não é necessário falhar em todas as séries. Evite falha nos exercícios compostos; se usar, reserve ocasionalmente para a última série de um isolador seguro."}, {"id": "g6", "tema": "Tempo de sessão", "texto": "Respeite os descansos. Para caber em 45–60 min, alterne exercícios não concorrentes (ex.: rosca e tríceps) apenas quando não prejudicar a execução."}, {"id": "g7", "tema": "Corrida", "texto": "São três sessões semanais. Mantenha pelo menos uma corrida fácil. Se possível, evite corrida intensa no dia anterior à sessão de pernas. Ajuste a intensidade da corrida quando a fadiga das pernas subir."}, {"id": "g8", "tema": "Recuperação", "texto": "Se desempenho cair por duas sessões seguidas, dores persistirem ou sono/fadiga piorarem, reduza temporariamente 20–30% das séries ou faça uma semana mais leve."}, {"id": "g9", "tema": "Observação sobre trapézio", "texto": "O encolhimento enfatiza principalmente a porção superior. Remadas e face pull complementam o trabalho escapular; não substituem o treino específico de encolhimento para hipertrofia do trapézio superior."}, {"id": "g10", "tema": "Observação sobre ombros", "texto": "A largura visual depende bastante do deltoide lateral. Supinos e desenvolvimento já recrutam o deltoide anterior; por isso, o plano dá mais séries diretas à porção lateral e inclui trabalho posterior."}, {"id": "g11", "tema": "Segurança", "texto": "Use amplitude sem dor e técnica controlada. Se houver dor articular ou limitação, interrompa o exercício e procure avaliação profissional para adaptar a seleção."}], "registros": []};
+const KEY='ficha-treino-v1';
+const DIAS=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const copia=o=>JSON.parse(JSON.stringify(o));
+const hoje=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+const diaDe=iso=>DIAS[(new Date(iso+'T12:00').getDay()+6)%7];
+const dataBR=iso=>iso.split('-').reverse().join('/');
+
+function valido(o){
+  const objs=a=>Array.isArray(a)&&a.every(x=>x&&typeof x==='object'&&x.id!=null);
+  return !!o&&typeof o==='object'&&!!o.dias&&DIAS.every(d=>o.dias[d]&&typeof o.dias[d]==='object')
+    &&objs(o.exercicios)&&objs(o.guia)&&objs(o.registros)
+    &&o.registros.every(r=>Array.isArray(r.reps)&&/^\d{4}-\d\d-\d\d$/.test(r.data));
+}
+let bloqueado=false, S=carrega(), aba='semana', dia=diaDe(hoje()), filtro='';
+function aviso(t){const a=$('#alert');a.hidden=!t;a.firstElementChild.textContent=t||''}
+function carrega(){
+  try{
+    const t=localStorage.getItem(KEY);
+    if(!t) return copia(PADRAO);
+    let o=null; try{o=JSON.parse(t)}catch(e){}
+    if(valido(o)) return o;
+    localStorage.setItem(KEY+'-danificado',t);
+    aviso('Os dados salvos não puderam ser lidos. Mostrando a ficha original; restaure um backup em Opções.');
+  }catch(e){bloqueado=true}
+  return copia(PADRAO);
+}
+function salva(){
+  try{localStorage.setItem(KEY,JSON.stringify(S));bloqueado=false;aviso('');return true}
+  catch(e){bloqueado=true;aviso('Este navegador não está salvando os dados. Baixe um backup em Opções antes de sair.');return false}
+}
+let tt;
+function toast(t,desfaz){
+  const e=$('#toast');clearTimeout(tt);
+  e.innerHTML='<span>'+esc(t)+'</span>'+(desfaz?'<button>Desfazer</button>':'');
+  if(desfaz)e.querySelector('button').onclick=()=>{S=desfaz;const ok=salva();render();toast(ok?'Desfeito':'Desfeito, mas não salvo')};
+  e.hidden=false;tt=setTimeout(()=>e.hidden=true,desfaz?7000:2500);
+}
+function muda(fn,msg,desfazer){
+  const antes=desfazer?copia(S):null;fn();const ok=salva();render();
+  toast(ok?msg:'Não foi salvo neste navegador',antes);
+}
+const doDia=d=>S.exercicios.filter(e=>e.dia===d);
+const ordenados=()=>S.registros.map((r,i)=>[r,i]).sort((a,b)=>b[0].data.localeCompare(a[0].data)||b[1]-a[1]).map(x=>x[0]);
+const ultimo=n=>ordenados().find(r=>r.ex===n);
+const resumo=r=>[r.carga&&(/^[\d.,\s]+$/.test(r.carga)?r.carga.trim()+' kg':r.carga),r.reps.some(Boolean)&&r.reps.map(x=>x||'–').join(' / ')+' reps',r.rir&&'RIR '+r.rir].filter(Boolean).join(', ');
+
+function render(){
+  $('#tt').textContent=S.titulo;$('#st').textContent=S.subtitulo;
+  document.querySelectorAll('nav button').forEach(b=>b.dataset.v===aba?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  $('#m').innerHTML={semana:vSemana,registro:vRegistro,guia:vGuia}[aba]();
+}
+function vSemana(){
+  const sem=DIAS.map(d=>{const t=doDia(d).length>0;
+    return `<button class="${t?'':'run'}" data-a="dia" data-v="${d}" aria-pressed="${d===dia}" aria-label="${d}${t?', musculação':''}">${d.slice(0,3)}<i></i></button>`}).join('');
+  const D=S.dias[dia],ex=doDia(dia);
+  return `<div class="week">${sem}</div><div class="key"><span><i></i>Musculação</span><span class="run"><i></i>Corrida ou descanso</span></div>
+  <div class="top"><h2>${esc(D.sessao||D.corrida||'Descanso')}</h2><button class="t" data-a="edia">Editar dia</button></div>
+  ${D.sessao&&D.corrida?`<p class="corr">${esc(D.corrida)}</p>`:''}<p class="note">${esc(D.obs)}</p>
+  ${ex.length?`<ul class="list">${ex.map(e=>{const u=ultimo(e.nome);return `<li class="card"><h3>${esc(e.nome)}</h3>
+   <dl class="nums">${[['Séries',e.series],['Repetições',e.reps],['Descanso',e.descanso],['Intensidade',e.intensidade]].map(x=>`<div><dt>${x[0]}</dt><dd>${esc(x[1]||'–')}</dd></div>`).join('')}</dl>
+   <p class="tip">${esc(e.dica)}</p>${u?`<p class="last"><b>Último (${dataBR(u.data).slice(0,5)}):</b> ${esc(resumo(u)||'sem números')}</p>`:''}
+   <div class="act"><button class="p" data-a="reg" data-v="${esc(e.id)}">Registrar carga</button><button class="t" data-a="eex" data-v="${esc(e.id)}" aria-label="Editar ${esc(e.nome)}">Editar</button></div></li>`}).join('')}</ul>`:'<p class="empty">Nenhum exercício de musculação neste dia.</p>'}
+  <button data-a="eex">Adicionar exercício</button>`;
+}
+function vRegistro(){
+  const nomes=[...new Set(S.registros.map(r=>r.ex))].sort((a,b)=>a.localeCompare(b,'pt'));
+  if(filtro&&!nomes.includes(filtro))filtro='';
+  let ult='';
+  return `<div class="top" style="margin-top:20px"><h2>Registro de cargas</h2><button class="p" data-a="ereg">Novo</button></div>`+
+  (nomes.length?`<select id="fil" aria-label="Filtrar por exercício"><option value="">Todos os exercícios</option>${nomes.map(n=>`<option${n===filtro?' selected':''}>${esc(n)}</option>`).join('')}</select>`+
+   ordenados().filter(r=>!filtro||r.ex===filtro).map(r=>{const h=r.data!==ult?`<p class="date">${esc(r.dia)}, ${dataBR(r.data)}</p>`:'';ult=r.data;
+   return h+`<div class="card log" style="margin-bottom:8px"><div><h3>${esc(r.ex)}</h3><p>${esc(resumo(r))}</p>${r.obs?`<p class="tip">${esc(r.obs)}</p>`:''}</div><button class="t" data-a="ereg" data-v="${esc(r.id)}" aria-label="Editar registro de ${esc(r.ex)}">Editar</button></div>`}).join('')
+  :'<p class="empty">Nenhuma carga registrada ainda. Toque em “Registrar carga” em um exercício da semana.</p>');
+}
+function vGuia(){
+  return `<div class="top" style="margin-top:20px"><h2>Progressão e orientações</h2></div><ul class="list">${S.guia.map(g=>`<li class="card"><div class="log"><h3 style="padding-top:10px">${esc(g.tema)}</h3><button class="t" data-a="egui" data-v="${esc(g.id)}" aria-label="Editar ${esc(g.tema)}">Editar</button></div><p>${esc(g.texto)}</p></li>`).join('')}</ul><button data-a="egui">Adicionar orientação</button>`;
+}
+/* campos: [nome, rótulo, valor, {t:tipo,c:classe,ph,op,req,im,list}] */
+function form(tit,campos,ok,extra=[]){
+  const d=$('#dlg');
+  d.innerHTML=`<form><h2 id="dt">${esc(tit)}</h2><div class="f">${campos.map(([n,l,v,o={}])=>{
+    const at=`name="${n}" ${o.req?'required':''} ${o.ph?`placeholder="${esc(o.ph)}"`:''} ${o.im?`inputmode="${o.im}"`:''} autocomplete="off"`;
+    return `<label class="${o.c||''}">${esc(l)}${o.t==='area'?`<textarea ${at}>${esc(v)}</textarea>`:o.op?`<select ${at}>${o.op.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('')}</select>`:`<input type="${o.t||'text'}" value="${esc(v)}" ${o.list?'list="exs"':''} ${at}>`}</label>`}).join('')}</div>
+  <datalist id="exs">${[...new Set(S.exercicios.map(e=>e.nome))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+  <div class="foot">${extra.map((x,i)=>`<button type="button" class="${x.c||''}" data-x="${i}" ${x.off?'disabled':''}>${esc(x.l)}</button>`).join('')}</div>
+  <div class="foot"><button type="button" data-a="fecha">Cancelar</button><button class="p">Salvar</button></div></form>`;
+  d.querySelector('form').onsubmit=ev=>{ev.preventDefault();const v={};new FormData(ev.target).forEach((x,k)=>v[k]=x.trim());
+    const falta=campos.find(c=>(c[3]||{}).req&&!v[c[0]]);
+    if(falta){ev.target.elements[falta[0]].focus();toast('Preencha: '+falta[1]);return}
+    d.close();ok(v)};
+  d.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{d.close();extra[b.dataset.x].f()});
+  if(!d.open)d.showModal();d.scrollTop=0;
+}
+const tira=(lista,id)=>()=>{S[lista]=S[lista].filter(x=>x.id!==id)};
+function editaEx(id){
+  const e=S.exercicios.find(x=>x.id===id),v=e||{dia,series:'3',reps:'',descanso:'',intensidade:'',nome:'',dica:''};
+  const viz=e?doDia(e.dia):[],i=viz.indexOf(e);
+  const troca=j=>()=>muda(()=>{const a=S.exercicios.indexOf(e),b=S.exercicios.indexOf(viz[j]);[S.exercicios[a],S.exercicios[b]]=[S.exercicios[b],S.exercicios[a]]},'Ordem salva');
+  form(e?'Editar exercício':'Novo exercício',[['nome','Exercício',v.nome,{req:1}],['dia','Dia',v.dia,{op:DIAS,c:'h'}],['series','Séries válidas',v.series,{c:'h',im:'numeric'}],['reps','Repetições',v.reps,{c:'h',ph:'8–12'}],['descanso','Descanso',v.descanso,{c:'h',ph:'60–90 s'}],['intensidade','Intensidade alvo',v.intensidade,{ph:'1–2 RIR'}],['dica','Orientação técnica',v.dica,{t:'area'}]],
+   n=>{dia=n.dia;muda(()=>{e?Object.assign(e,n):S.exercicios.push({id:uid(),...n})},'Exercício salvo')},
+   e?[{l:'Subir',f:troca(i-1),off:i<1},{l:'Descer',f:troca(i+1),off:i>=viz.length-1},{l:'Excluir',c:'d',f:()=>muda(tira('exercicios',id),'Exercício excluído',1)}]:[]);
+}
+function editaReg(id,ex){
+  const r=S.registros.find(x=>x.id===id),u=ex&&ultimo(ex.nome);
+  const v=r||{data:hoje(),ex:ex?ex.nome:'',carga:'',reps:[],rir:'',obs:''};
+  const doPlano=parseInt((ex||S.exercicios.find(e=>e.nome===v.ex)||{}).series)||3;
+  const n=Math.min(12,Math.max(1,doPlano,v.reps.length));
+  const c=[['ex','Exercício',v.ex,{req:1,list:1}],['data','Data',v.data,{t:'date',req:1,c:'h'}],['carga','Carga (kg)',v.carga,{c:'h',im:'decimal',ph:u?u.carga:''}]];
+  for(let i=0;i<n;i++)c.push(['s'+i,`Série ${i+1} reps`,v.reps[i]||'',{c:'q',im:'numeric',ph:u?u.reps[i]:''}]);
+  c.push(['rir','RIR final',v.rir,{c:'q',im:'numeric'}],['obs','Observações',v.obs,{t:'area'}]);
+  form(r?'Editar registro':'Registrar carga',c,f=>{
+    const novo={data:f.data,dia:diaDe(f.data),ex:f.ex,carga:f.carga,reps:Array.from({length:n},(_,i)=>f['s'+i]),rir:f.rir,obs:f.obs};
+    muda(()=>{r?Object.assign(r,novo):S.registros.push({id:uid(),...novo})},'Registro salvo')},
+   r?[{l:'Excluir',c:'d',f:()=>muda(tira('registros',id),'Registro excluído',1)}]:[]);
+}
+function editaGuia(id){
+  const g=S.guia.find(x=>x.id===id);
+  form(g?'Editar orientação':'Nova orientação',[['tema','Tema',g?.tema,{req:1}],['texto','Orientação',g?.texto,{t:'area',req:1}]],
+   n=>muda(()=>{g?Object.assign(g,n):S.guia.push({id:uid(),...n})},'Orientação salva'),
+   g?[{l:'Excluir',c:'d',f:()=>muda(tira('guia',id),'Orientação excluída',1)}]:[]);
+}
+function editaDia(){
+  const D=S.dias[dia];
+  form(dia,[['sessao','Sessão de musculação',D.sessao],['corrida','Corrida',D.corrida],['obs','Observação',D.obs,{t:'area'}]],n=>muda(()=>Object.assign(D,n),'Dia salvo'));
+}
+function menu(){
+  const d=$('#dlg');
+  d.innerHTML=`<h2 id="dt">Opções</h2><div class="menu">
+  <button data-a="xls">Baixar em Excel</button><button data-a="bkp">Baixar backup</button><button data-a="rest">Restaurar backup</button>
+  <button data-a="etit">Editar título</button><button class="d" data-a="orig">Voltar à ficha original</button>
+  <p>Os dados ficam salvos só neste navegador. Use o backup para levar tudo a outro aparelho.</p>
+  <button data-a="fecha">Fechar</button></div>`;
+  d.showModal();
+}
+function baixa(blob,nome){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nome;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+let lib;
+function carregaLib(){return lib||(lib=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';s.integrity='sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw';s.crossOrigin='anonymous';s.onload=ok;s.onerror=()=>{lib=null;s.remove();no()};document.head.append(s)}))}
+async function excel(){
+  toast('Gerando o Excel…');
+  try{await carregaLib()}catch(e){toast('Sem conexão para gerar o Excel. Tente de novo online.');return}
+  const num=x=>/^\d+([.,]\d+)?$/.test(x??'')?+String(x).replace(',','.'):(x??'');
+  const wb=XLSX.utils.book_new(),add=(n,l,w)=>{const s=XLSX.utils.aoa_to_sheet(l);s['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,s,n)};
+  add('Ficha semanal',[[S.titulo],[S.subtitulo],[],['Dia','Sessão','Exercício','Séries válidas','Repetições','Descanso','Intensidade alvo','Orientação técnica'],...DIAS.flatMap(doDia).map(e=>[e.dia,S.dias[e.dia].sessao,e.nome,num(e.series),e.reps,e.descanso,e.intensidade,e.dica])],[11,34,38,14,12,13,16,58]);
+  add('Agenda e corrida',[['Dia','Musculação','Corrida','Observação'],...DIAS.map(d=>[d,S.dias[d].sessao||'—',S.dias[d].corrida||'—',S.dias[d].obs])],[11,36,30,90]);
+  add('Progressão e orientações',[['Tema','Orientação'],...S.guia.map(g=>[g.tema,g.texto])],[28,120]);
+  const n=Math.max(3,...S.registros.map(r=>r.reps.length));
+  add('Registro de cargas',[['Data','Dia','Exercício','Carga',...Array.from({length:n},(_,i)=>`Série ${i+1} reps`),'RIR final','Observações'],...ordenados().reverse().map(r=>[dataBR(r.data),r.dia,r.ex,num(r.carga),...Array.from({length:n},(_,i)=>num(r.reps[i])),num(r.rir),r.obs])],[12,11,38,10,...Array(n).fill(12),10,40]);
+  baixa(new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`ficha-treino-${hoje()}.xlsx`);
+}
+const acoes={
+  tab:v=>{aba=v;render();scrollTo(0,0)},dia:v=>{dia=v;render();$(`.week [data-v="${v}"]`).focus({preventScroll:true})},
+  edia:editaDia,eex:editaEx,ereg:v=>editaReg(v),reg:v=>editaReg(null,S.exercicios.find(e=>e.id===v)),egui:editaGuia,menu,
+  fecha:()=>$('#dlg').close(),
+  xls:()=>{$('#dlg').close();excel()},
+  bkp:()=>{$('#dlg').close();baixa(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),`backup-treino-${hoje()}.json`)},
+  rest:()=>{$('#dlg').close();$('#file').click()},
+  etit:()=>form('Editar título',[['titulo','Título',S.titulo,{req:1}],['subtitulo','Descrição',S.subtitulo,{t:'area'}]],n=>muda(()=>Object.assign(S,n),'Título salvo')),
+  orig:()=>{$('#dlg').close();muda(()=>{S={...copia(PADRAO),registros:S.registros}},'Ficha original de volta; registros mantidos',1)}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)acoes[b.dataset.a](b.dataset.v)});
+document.addEventListener('change',async e=>{
+  if(e.target.id==='fil'){filtro=e.target.value;render();$('#fil')?.focus()}
+  if(e.target.id==='file'){const f=e.target.files[0];if(!f)return;let o=null;try{o=JSON.parse(await f.text())}catch(x){}
+    e.target.value='';if(!valido(o)){toast('Este arquivo não é um backup desta ficha');return}
+    muda(()=>{S=o},'Backup restaurado',1)}
+});
+addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){let o;try{o=JSON.parse(e.newValue)}catch(x){}if(valido(o)){S=o;render();if($('#dlg').open){$('#dlg').close();toast('Ficha atualizada em outra aba')}}}});
+if(bloqueado)aviso('Este navegador não está salvando os dados. Abra a página publicada para que as alterações fiquem guardadas.');
+render();
+try{navigator.storage?.persist?.().catch(()=>{})}catch(e){}
+</script>
+</body>
+</html>
