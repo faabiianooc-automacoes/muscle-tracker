@@ -7,6 +7,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Treino">
 <meta name="theme-color" content="#FFFFFF">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-180.png">
 <title>Ficha de musculação</title>
 <style>
 :root{color-scheme:light dark;
@@ -425,6 +428,7 @@ $('#dlg').addEventListener('close',()=>{if(adiado)aplica()});
 addEventListener('online',situacao);addEventListener('offline',situacao);
 addEventListener('resize',()=>{if(pronto&&aba==='evolucao')ligaGrafico()});
 abre();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>console.warn(e));
 </script>
 </body>
 </html>
