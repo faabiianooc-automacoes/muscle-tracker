@@ -147,6 +147,7 @@ function valido(o){
     &&objs(o.exercicios)&&objs(o.guia)&&objs(o.registros)
     &&(o.corridas===undefined||objs(o.corridas)&&o.corridas.every(c=>/^[\w-]{1,100}$/.test(c.id)&&c.tipo==='corrida'&&/^\d{4}-\d\d-\d\d$/.test(c.data)))
     &&(o.forcas===undefined||objs(o.forcas)&&o.forcas.every(c=>/^[\w-]{1,100}$/.test(c.id)&&c.tipo==='forca'&&/^\d{4}-\d\d-\d\d$/.test(c.data)))
+    &&(o.atividades===undefined||objs(o.atividades)&&o.atividades.every(c=>/^[\w-]{1,100}$/.test(c.id)&&c.tipo==='atividade'&&/^\d{4}-\d\d-\d\d$/.test(c.data)))
     &&o.registros.every(r=>/^[\w-]{1,100}$/.test(r.id)&&Array.isArray(r.reps)&&/^\d{4}-\d\d-\d\d$/.test(r.data));
 }
 let S=copia(PADRAO), aba='semana', dia=diaDe(hoje()), filtro='', evoEx='', evoM='carga', evoT='treino', evoN=12, evoNT=0, evoD='';
@@ -157,13 +158,13 @@ let A,F,auth,db,refFicha,colRegs,conta=null,pronto=false,migrou=false,adiado=fal
 let nuvem={ficha:null,regs:null},conf={},pend={};
 const est=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])):v);
 const fichaDe=o=>copia({titulo:o.titulo,subtitulo:o.subtitulo,dias:o.dias,exercicios:o.exercicios,guia:o.guia});
-/* cargas, corridas e sessões de força do Garmin dividem a coleção "registros" na nuvem; o campo tipo separa as três */
+/* cargas, corridas e, do Garmin, sessões de força e outras atividades dividem a coleção "registros" na nuvem; o campo tipo separa */
 function juntaNuvem(){
   const t=Object.values(copia(nuvem.regs)).sort((a,b)=>a.id<b.id?-1:1);
   const so=k=>t.filter(r=>r.tipo===k&&/^\d{4}-\d\d-\d\d$/.test(r.data));
-  return {...copia(nuvem.ficha),registros:t.filter(r=>r.tipo!=='corrida'&&r.tipo!=='forca'),corridas:so('corrida'),forcas:so('forca')};
+  return {...copia(nuvem.ficha),registros:t.filter(r=>!['corrida','forca','atividade'].includes(r.tipo)),corridas:so('corrida'),forcas:so('forca'),atividades:so('atividade')};
 }
-const lancados=o=>[...o.registros,...(o.corridas||[]),...(o.forcas||[])];
+const lancados=o=>[...o.registros,...(o.corridas||[]),...(o.forcas||[]),...(o.atividades||[])];
 function difere(a,b){
   const fa=fichaDe(a),fb=fichaDe(b),ra=new Map(lancados(a).map(r=>[r.id,est(r)])),ids=new Set(lancados(b).map(r=>r.id));
   return {ficha:est(fa)===est(fb)?null:fb,poe:copia(lancados(b).filter(r=>ra.get(r.id)!==est(r))),tira:[...ra.keys()].filter(i=>!ids.has(i))};
@@ -293,6 +294,7 @@ const paceDe=(k,s)=>k>0&&s>0?s/k:null;
 const paceTx=p=>p==null?'–':relogio(p)+' /km';
 const corridasOrd=(l=S.corridas)=>l.map((c,i)=>[c,i]).sort((a,b)=>b[0].data.localeCompare(a[0].data)||String(b[0].hora||'').localeCompare(String(a[0].hora||''))||b[1]-a[1]).map(x=>x[0]);
 const resumoF=c=>[relogio(seg(c))+(seg(c)<3600?' min':' h'),c.fcMedia&&'FC média '+c.fcMedia,c.esforco&&'esforço '+c.esforco].filter(Boolean).join(', ');
+const resumoA=c=>[(km(c)?br(km(c))+' km em ':'')+relogio(seg(c))+(km(c)?'':seg(c)<3600?' min':' h'),c.fcMedia&&'FC média '+c.fcMedia,c.esforco&&'esforço '+c.esforco].filter(Boolean).join(', ');
 const resumoC=c=>[br(km(c))+' km em '+relogio(seg(c)),paceTx(paceDe(km(c),seg(c))),c.esforco&&'esforço '+c.esforco].filter(Boolean).join(', ');
 
 function render(){
@@ -315,18 +317,24 @@ function vSemana(){
    <div class="act"><button class="p" data-a="reg" data-v="${esc(e.id)}">Registrar</button><span><button class="t" data-a="eex" data-v="${esc(e.id)}" aria-label="Editar ${esc(e.nome)}">Editar</button><button class="t d" data-a="rem" data-v="${esc(e.id)}" aria-label="Remover ${esc(e.nome)}">Remover</button></span></div></li>`}).join('')}</ul>`:'<p class="empty">Monte o treino deste dia: copie o de outro dia e ajuste, ou adicione os exercícios um a um.</p>'}
   <div class="foot"><button class="p" data-a="eex">Adicionar exercício</button><button data-a="cop">Copiar de outro dia</button></div>${ex.length?`<div class="foot"><button class="t d" data-a="limpa">Limpar exercícios do dia</button></div>`:''}`;
 }
-const SO_CORRIDA='#corridas#',SO_FORCA='#forcas#';
+const SO_CORRIDA='#corridas#',SO_FORCA='#forcas#',SO_ATIV='#ativ#';
+/* nomes em português dos tipos do Garmin; um tipo novo, fora da lista, aparece com o nome original */
+const ESPORTES={walking:'Caminhada',casual_walking:'Caminhada',speed_walking:'Marcha',hiking:'Trilha',running:'Corrida sem distância',treadmill_running:'Corrida sem distância',indoor_running:'Corrida sem distância',cycling:'Bicicleta',road_biking:'Bicicleta',mountain_biking:'Mountain bike',gravel_cycling:'Bicicleta',indoor_cycling:'Bicicleta ergométrica',virtual_ride:'Bicicleta virtual',e_bike_fitness:'Bicicleta elétrica',
+  swimming:'Natação',lap_swimming:'Natação',open_water_swimming:'Natação em águas abertas',elliptical:'Elíptico',stair_climbing:'Escada',indoor_cardio:'Cardio',hiit:'HIIT',yoga:'Ioga',pilates:'Pilates',breathwork:'Respiração',meditation:'Meditação',mobility:'Mobilidade',rowing:'Remo',indoor_rowing:'Remo ergométrico',kayaking:'Caiaque',paddling:'Remo',stand_up_paddleboarding:'Stand up paddle',surfing:'Surfe',
+  soccer:'Futebol',basketball:'Basquete',volleyball:'Vôlei',beach_volleyball:'Vôlei de praia',tennis:'Tênis',padel:'Padel',table_tennis:'Tênis de mesa',badminton:'Badminton',golf:'Golfe',boxing:'Boxe',mixed_martial_arts:'Artes marciais',dance:'Dança',jump_rope:'Pular corda',rock_climbing:'Escalada',bouldering:'Escalada',indoor_climbing:'Escalada',multi_sport:'Multiesporte',other:'Outra atividade'};
+const esporteDe=c=>{const k=String(c.esporte||'other');if(Object.hasOwn(ESPORTES,k))return ESPORTES[k];const t=k.replace(/_/g,' ').trim();return t?t[0].toUpperCase()+t.slice(1):ESPORTES.other};
 function vRegistro(){
   const nomes=[...new Set(S.registros.map(r=>r.ex))].sort((a,b)=>a.localeCompare(b,'pt'));
-  if(filtro===SO_CORRIDA?!S.corridas.length:filtro===SO_FORCA?!S.forcas.length:filtro&&!nomes.includes(filtro))filtro='';
+  if(filtro===SO_CORRIDA?!S.corridas.length:filtro===SO_FORCA?!S.forcas.length:filtro.startsWith(SO_ATIV)?!S.atividades.some(c=>SO_ATIV+esporteDe(c)===filtro):filtro&&!nomes.includes(filtro))filtro='';
   let ult='';
-  const itens=[...(filtro&&filtro!==SO_FORCA?[]:corridasOrd(S.forcas)),...(filtro===SO_CORRIDA||filtro===SO_FORCA?[]:ordenados().filter(r=>!filtro||r.ex===filtro)),...(filtro&&filtro!==SO_CORRIDA?[]:corridasOrd())].sort((a,b)=>b.data.localeCompare(a.data));
+  const itens=[...(filtro&&filtro!==SO_FORCA?[]:corridasOrd(S.forcas)),...(filtro===SO_CORRIDA||filtro===SO_FORCA||filtro.startsWith(SO_ATIV)?[]:ordenados().filter(r=>!filtro||r.ex===filtro)),...(filtro&&filtro!==SO_CORRIDA?[]:corridasOrd()),...corridasOrd(S.atividades).filter(c=>!filtro||SO_ATIV+esporteDe(c)===filtro)].sort((a,b)=>b.data.localeCompare(a.data));
   const linhaC=c=>`<div class="card log" style="margin-bottom:8px"><div><h3>${esc(c.titulo||'Corrida')}</h3><p>${esc(resumoC(c))}</p>${c.origem==='garmin'?'<p class="tip">Importada do Garmin</p>':''}${c.obs?`<p class="tip">${esc(c.obs)}</p>`:''}</div><button class="t" data-a="ecor" data-v="${esc(c.id)}" aria-label="Editar corrida de ${dataBR(c.data)}">Editar</button></div>`;
   const linhaF=c=>`<div class="card log" style="margin-bottom:8px"><div><h3>${esc(c.titulo||'Musculação')}</h3><p>${esc(resumoF(c))}</p><p class="tip">Sessão de força importada do Garmin</p>${c.obs?`<p class="tip">${esc(c.obs)}</p>`:''}</div><button class="t" data-a="efor" data-v="${esc(c.id)}" aria-label="Editar sessão de força de ${dataBR(c.data)}">Editar</button></div>`;
+  const linhaA=c=>`<div class="card log" style="margin-bottom:8px"><div><h3>${esc(c.titulo||esporteDe(c))}</h3><p>${esc(resumoA(c))}</p><p class="tip">${esc(esporteDe(c))}, do Garmin</p>${c.obs?`<p class="tip">${esc(c.obs)}</p>`:''}</div><button class="t" data-a="eati" data-v="${esc(c.id)}" aria-label="Editar ${esc(esporteDe(c))} de ${dataBR(c.data)}">Editar</button></div>`;
   const linhaR=r=>`<div class="card log" style="margin-bottom:8px"><div><h3>${esc(r.ex)}</h3><p>${esc(resumo(r))}</p>${r.obs?`<p class="tip">${esc(r.obs)}</p>`:''}</div><button class="t" data-a="ereg" data-v="${esc(r.id)}" aria-label="Editar registro de ${esc(r.ex)}">Editar</button></div>`;
   return `<div class="top" style="margin-top:20px"><h2>Registro</h2></div><div class="par" style="margin-bottom:14px"><button class="p" data-a="ereg">Nova carga</button><button class="p" data-a="ecor">Nova corrida</button><button data-a="gsync" ${gRodando?'disabled':''}>${gRodando?'Sincronizando…':'Sincronizar Garmin'}</button></div>`+
-  (nomes.length||S.corridas.length||S.forcas.length?`<select id="fil" aria-label="Filtrar registros"><option value="">Tudo</option>${S.corridas.length?`<option value="${SO_CORRIDA}"${filtro===SO_CORRIDA?' selected':''}>Só corridas</option>`:''}${S.forcas.length?`<option value="${SO_FORCA}"${filtro===SO_FORCA?' selected':''}>Só sessões de força do Garmin</option>`:''}${nomes.map(n=>`<option${n===filtro?' selected':''}>${esc(n)}</option>`).join('')}</select>`+
-   itens.map(r=>{const h=r.data!==ult?`<p class="date">${diaDe(r.data)}, ${dataBR(r.data)}</p>`:'';ult=r.data;return h+(r.tipo==='corrida'?linhaC(r):r.tipo==='forca'?linhaF(r):linhaR(r))}).join('')
+  (nomes.length||S.corridas.length||S.forcas.length||S.atividades.length?`<select id="fil" aria-label="Filtrar registros"><option value="">Tudo</option>${S.corridas.length?`<option value="${SO_CORRIDA}"${filtro===SO_CORRIDA?' selected':''}>Só corridas</option>`:''}${S.forcas.length?`<option value="${SO_FORCA}"${filtro===SO_FORCA?' selected':''}>Só sessões de força do Garmin</option>`:''}${[...new Set(S.atividades.map(esporteDe))].sort((a,b)=>a.localeCompare(b,'pt')).map(n=>`<option value="${esc(SO_ATIV+n)}"${filtro===SO_ATIV+n?' selected':''}>Só ${esc(n)}</option>`).join('')}${nomes.map(n=>`<option${n===filtro?' selected':''}>${esc(n)}</option>`).join('')}</select>`+
+   itens.map(r=>{const h=r.data!==ult?`<p class="date">${diaDe(r.data)}, ${dataBR(r.data)}</p>`:'';ult=r.data;return h+(r.tipo==='corrida'?linhaC(r):r.tipo==='forca'?linhaF(r):r.tipo==='atividade'?linhaA(r):linhaR(r))}).join('')
   :'<p class="empty">Nada registrado ainda. Registre a carga de um exercício ou uma corrida.</p>');
 }
 const numero=t=>{const m=/^\s*(\d+(?:[.,]\d+)?)\s*(?:kg)?\s*$/i.exec(t||'');return m?+m[1].replace(',','.'):null};
@@ -580,12 +588,13 @@ function editaCorrida(id){
   const mostra=()=>{const {m,s}=le(Object.fromEntries([...new FormData(fr)].map(([k,x])=>[k,x.trim()]))),v=paceDe(m/1000,s);p.textContent='Pace: '+paceTx(v)};
   fr.addEventListener('input',mostra);mostra();
 }
-function editaForca(id){
-  const c=S.forcas.find(x=>x.id===id);if(!c)return;
-  form('Sessão de força',[['esforco','Esforço (opcional)',ESFORCO[c.esforco]||'',{op:ESFORCO}],['obs','Observações',c.obs||'',{t:'area'}]],
-   f=>muda(()=>Object.assign(c,{esforco:parseInt(f.esforco)||null,obs:f.obs}),'Sessão salva'),
-   [{l:'Excluir',c:'d',f:()=>muda(tira('forcas',id),'Sessão excluída',1)}]);
-  $('#dlg h2').insertAdjacentHTML('afterend',`<p class="note" style="margin-bottom:14px">${diaDe(c.data)}, ${dataBR(c.data)}: ${esc(resumoF(c))}</p>`);
+function editaGarmin(lista,id){
+  const c=S[lista].find(x=>x.id===id);if(!c)return;
+  const cam=lista==='atividades';
+  form(cam?esporteDe(c):'Sessão de força',[['esforco','Esforço (opcional)',ESFORCO[c.esforco]||'',{op:ESFORCO}],['obs','Observações',c.obs||'',{t:'area'}]],
+   f=>muda(()=>Object.assign(c,{esforco:parseInt(f.esforco)||null,obs:f.obs}),cam?'Atividade salva':'Sessão salva'),
+   [{l:'Excluir',c:'d',f:()=>muda(tira(lista,id),cam?'Atividade excluída':'Sessão excluída',1)}]);
+  $('#dlg h2').insertAdjacentHTML('afterend',`<p class="note" style="margin-bottom:14px">${diaDe(c.data)}, ${dataBR(c.data)}: ${esc((cam?resumoA:resumoF)(c))}</p>`);
 }
 /* ---------- sincronizar o Garmin na hora ----------
    Pede ao GitHub para rodar o workflow garmin.yml. O token é colado pelo dono, fica só neste aparelho
@@ -661,19 +670,20 @@ async function excel(){
   const n=Math.max(3,...S.registros.map(r=>r.reps.length));
   add('Registro de cargas',[['Data','Dia','Exercício','Carga',...Array.from({length:n},(_,i)=>`Série ${i+1} reps`),'RIR final','Observações'],...ordenados().reverse().map(r=>[dataBR(r.data),r.dia,r.ex,num(r.carga),...Array.from({length:n},(_,i)=>num(r.reps[i])),num(r.rir),r.obs])],[12,11,38,10,...Array(n).fill(12),10,40]);
   add('Corridas',[['Data','Dia','Distância (km)','Tempo','Pace (min/km)','Esforço','Observações'],...corridasOrd().reverse().map(c=>{const p=paceDe(km(c),seg(c));return [dataBR(c.data),diaDe(c.data),km(c),relogio(seg(c)),p?relogio(p):'',c.esforco||'',c.obs||'']})],[12,11,15,10,14,9,40]);
+  if(S.atividades.length)add('Outras atividades (Garmin)',[['Data','Dia','Tipo','Título','Distância (km)','Tempo','FC média','Esforço','Observações'],...corridasOrd(S.atividades).reverse().map(c=>[dataBR(c.data),diaDe(c.data),esporteDe(c),c.titulo||'',km(c)||'',relogio(seg(c)),c.fcMedia||'',c.esforco||'',c.obs||''])],[12,11,24,30,15,10,10,9,40]);
   if(S.forcas.length)add('Sessões de força (Garmin)',[['Data','Dia','Título','Tempo','FC média','Esforço','Observações'],...corridasOrd(S.forcas).reverse().map(c=>[dataBR(c.data),diaDe(c.data),c.titulo||'',relogio(seg(c)),c.fcMedia||'',c.esforco||'',c.obs||''])],[12,11,30,10,10,9,40]);
   baixa(new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`ficha-treino-${hoje()}.xlsx`);
 }
 const acoes={
   entrar,sair,recarrega:()=>location.reload(),med:v=>{evoM=v;render();$(`.seg [data-v="${v}"]`).focus({preventScroll:true})},
   tab:v=>{aba=v;render();scrollTo(0,0)},dia:v=>{dia=v;render();$(`.week [data-v="${v}"]`).focus({preventScroll:true})},
-  edia:editaDia,cop:copiaDia,rem:v=>muda(tira('exercicios',v),'Exercício removido',1),limpa:limpaDia,eex:editaEx,ereg:v=>editaReg(v),ecor:v=>editaCorrida(v),efor:editaForca,evot:v=>{evoT=v;render();$(`.seg [data-v="${v}"]`).focus({preventScroll:true})},reg:v=>editaReg(null,S.exercicios.find(e=>e.id===v)),egui:editaGuia,gsync:sincGarmin,menu,
+  edia:editaDia,cop:copiaDia,rem:v=>muda(tira('exercicios',v),'Exercício removido',1),limpa:limpaDia,eex:editaEx,ereg:v=>editaReg(v),ecor:v=>editaCorrida(v),efor:v=>editaGarmin('forcas',v),eati:v=>editaGarmin('atividades',v),evot:v=>{evoT=v;render();$(`.seg [data-v="${v}"]`).focus({preventScroll:true})},reg:v=>editaReg(null,S.exercicios.find(e=>e.id===v)),egui:editaGuia,gsync:sincGarmin,menu,
   fecha:()=>$('#dlg').close(),
   xls:()=>{$('#dlg').close();excel()},
   bkp:()=>{$('#dlg').close();baixa(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),`backup-treino-${hoje()}.json`)},
   rest:()=>{$('#dlg').close();$('#file').click()},
   etit:()=>form('Editar título',[['titulo','Título',S.titulo,{req:1}],['subtitulo','Descrição',S.subtitulo,{t:'area'}]],n=>muda(()=>Object.assign(S,n),'Título salvo')),
-  orig:()=>{$('#dlg').close();muda(()=>{S={...copia(PADRAO),registros:S.registros,corridas:S.corridas,forcas:S.forcas}},'Ficha original de volta; registros mantidos',1)}
+  orig:()=>{$('#dlg').close();muda(()=>{S={...copia(PADRAO),registros:S.registros,corridas:S.corridas,forcas:S.forcas,atividades:S.atividades}},'Ficha original de volta; registros mantidos',1)}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)acoes[b.dataset.a](b.dataset.v)});
 document.addEventListener('change',async e=>{
@@ -684,8 +694,8 @@ document.addEventListener('change',async e=>{
   if(e.target.id==='evo'){evoEx=e.target.value;render();$('#evo').focus()}
   if(e.target.id==='file'){const f=e.target.files[0];if(!f)return;let o=null;try{o=JSON.parse(await f.text())}catch(x){}
     e.target.value='';if(!valido(o)){toast('Este arquivo não é um backup desta ficha');return}
-    /* backup de antes das corridas ou das sessões de força não apaga as que já existem */
-    muda(()=>{S={...o,corridas:o.corridas||S.corridas,forcas:o.forcas||S.forcas}},'Backup restaurado',1)}
+    /* backup de antes das corridas, das sessões de força ou das outras atividades não apaga as que já existem */
+    muda(()=>{S={...o,corridas:o.corridas||S.corridas,forcas:o.forcas||S.forcas,atividades:o.atividades||S.atividades}},'Backup restaurado',1)}
 });
 $('#dlg').addEventListener('close',()=>{if(adiado)aplica()});
 addEventListener('online',situacao);addEventListener('offline',situacao);
