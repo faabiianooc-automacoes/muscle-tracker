@@ -13,7 +13,9 @@ ${linhaDe('DIAS')}
 ${pega('function segDescanso','\n}')}
 }
 ${pega('const OBJETIVOS=','const avisoMonta')}
-return {fichaModelo,GRUPOS,exEtapa,separaEtapas,minutos,DIAS,ORDEM:ETAPAS.map(x=>x[0]),ordemEt}`)();
+${pega('function moveEx','\n}')}
+}
+return {moveEx,fichaModelo,GRUPOS,exEtapa,separaEtapas,minutos,DIAS,ORDEM:ETAPAS.map(x=>x[0]),ordemEt}`)();
 const min=t=>+/\d+/.exec(t)[0];
 
 test('toda sessão dos modelos tem um só prioritário e todo exercício tem etapa',()=>{
@@ -40,4 +42,15 @@ test('separar em etapas respeita a ordem e reconhece exercício desconhecido pel
   m.separaEtapas(l);assert.deepEqual(l.map(e=>e.etapa),['Isolador','Prioritário','Complementar','Isolador']);
   const so=[{nome:'Rosca X',descanso:'60 s'}];m.separaEtapas(so);assert.equal(so[0].etapa,'Prioritário');
   assert.equal(m.ordemEt({}),m.ORDEM.length);
+});
+test('mudar a ordem troca a posição e a etapa, e não mexe nos outros dias',()=>{
+  const l=[['a','Segunda','Prioritário'],['z','Terça',''],['b','Segunda','Isolador'],['c','Segunda','Isolador'],['d','Segunda','']].map(([id,dia,etapa])=>({id,dia,etapa}));
+  const ve=x=>x.filter(e=>e.dia==='Segunda').sort((a,b)=>m.ordemEt(a)-m.ordemEt(b)).map(e=>e.id+':'+e.etapa).join(' ');
+  assert.equal(ve(m.moveEx(l,'c','Isolador','b')),'a:Prioritário c:Isolador b:Isolador d:');
+  assert.equal(ve(m.moveEx(l,'a','Isolador',null)),'b:Isolador c:Isolador a:Isolador d:');
+  assert.equal(ve(m.moveEx(l,'d','Prioritário','a')),'d:Prioritário a:Prioritário b:Isolador c:Isolador');
+  assert.equal(m.moveEx(l,'b','Isolador','c'),null);assert.equal(m.moveEx(l,'c','Isolador',null),null);assert.equal(m.moveEx(l,'x','',null),null);
+  assert.deepEqual(m.moveEx(l,'c','Isolador','b').find(e=>e.id==='z'),l[1]);assert.equal(l[0].etapa,'Prioritário');
+  const sem=[{id:'1',dia:'Segunda'},{id:'2',dia:'Segunda'}],n=m.moveEx(sem,'2','','1');
+  assert.deepEqual(n,[{id:'2',dia:'Segunda'},{id:'1',dia:'Segunda'}]);
 });

@@ -119,6 +119,15 @@ small{font-size:.84rem;font-weight:400;color:var(--mut)}.op small,.menu small{di
 .alertas{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;font-size:.92rem}.alertas li{background:var(--soft);border-radius:10px;padding:8px 12px}.alertas .urg b{color:var(--bad)}.alertas+.tip,.last+.tip{margin-top:8px}
 .volta{margin:12px 0 -8px -10px}
 .et{font-size:1rem;margin-top:22px}.et+.tip{margin-top:2px}.et~.list{margin:8px 0 0}
+.vz{display:none}.arr .vz{display:block}
+/* mudar a ordem: a alça arrasta o cartão; enquanto isso os cartões encolhem para caber a lista toda na tela */
+.pega{flex:none;border-color:transparent;background:none;color:var(--mut);width:44px;padding:0;margin:0 -4px 0 -12px;display:grid;place-items:center;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pega svg{width:20px;height:20px;fill:currentColor;pointer-events:none}.pega~h3{flex:1;min-width:0}
+.arr{overflow-anchor:none;user-select:none;-webkit-user-select:none}.arr *{cursor:grabbing!important}
+.arr .list>.card{padding:6px 16px}.arr .list>.card>:not(.log),.arr .list .log>.t,.arr [data-et]>.tip,.arr .prep{display:none}
+.arr [data-et]>.et{display:block;margin-top:14px}.arr [data-et]>.list{display:grid;min-height:44px;gap:6px}.arr .vz>.list{border:1px dashed var(--edge);border-radius:14px}
+.arr .list>.card.vai{position:fixed;z-index:3;margin:0;box-shadow:0 8px 24px #0005;border-color:var(--act)}
+.vaga{border:2px dashed var(--act);border-radius:14px;background:var(--soft)}
 .aviso{margin-top:22px}.aviso .act{margin-top:10px}
 .monta select{min-width:0;flex:1;width:100%}.monta label>span{flex:1;min-width:0}.monta li{display:flex;gap:12px;align-items:center;border-top:1px solid var(--line);padding:8px 0}.monta ul{list-style:none;margin:0;padding:0}.monta li>input{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--act);margin:0}.monta li>div{flex:1;min-width:0}.monta small{display:block}.monta h3{font-size:.95rem;margin:14px 0 4px}
 /* na ficha de um aluno, o treinador não registra treino */
@@ -288,7 +297,7 @@ function chegou(){
   if(nuvem.ficha&&nuvem.regs)aplica();
 }
 function aplica(){
-  if($('#dlg').open){adiado=true;return}
+  if($('#dlg').open||arrasta){adiado=true;return}
   adiado=false;const n=juntaNuvem(),mudou=est(n)!==est(S);S=n;
   if(!pronto){pronto=true;$('nav').hidden=$('#op').hidden=false;poeNav();if(aba==='alunos'&&!treinador())aba='semana';render();if(alvo)return;retomaDesc();marcaUso('abriu');setTimeout(abreConvite,0);if(aba==='alunos')carregaPainel()}else if(mudou&&aba!=='alunos')render();
 }
@@ -443,6 +452,7 @@ const resumoA=c=>[(km(c)?br(km(c))+' km em ':'')+relogio(seg(c))+(km(c)?'':seg(c
 const resumoC=c=>[br(km(c))+' km em '+relogio(seg(c)),paceTx(paceDe(km(c),seg(c))),c.esforco&&'esforço '+c.esforco].filter(Boolean).join(', ');
 
 function render(){
+  soltaTela();
   $('#tt').textContent=alvo?alvo.nome:S.titulo;$('#st').textContent=alvo?S.titulo:S.subtitulo;
   document.querySelectorAll('nav button').forEach(b=>b.dataset.v===aba?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   $('#m').innerHTML=(alvo?'<div class="volta"><button class="t" data-a="voltaal">‹ Voltar aos alunos</button></div>':'')+{semana:vSemana,registro:vRegistro,guia:vGuia,evolucao:vEvolucao,alunos:vAlunos}[aba]();
@@ -509,9 +519,9 @@ function vFeito(sm){
 /* cartões do dia, separados por etapa quando a ficha tem etapas */
 function porEtapa(ex,cartao){
   const lista=l=>`<ul class="list">${l.map(cartao).join('')}</ul>`;
-  if(!ex.some(e=>ordemEt(e)<ETAPAS.length))return lista(ex);
-  return `<h3 class="et">Preparação</h3><p class="tip">Aquecimento geral breve e séries leves e progressivas de ${esc(nomeHoje(ex[0]))}. Não contam como séries válidas e não devem cansar o músculo.</p>`+
-    [...ETAPAS,['','Sem etapa','']].map(([,t,d],i)=>{const l=ex.filter(e=>ordemEt(e)===i);return l.length?`<h3 class="et">${t}</h3>${d?`<p class="tip">${d}</p>`:''}${lista(l)}`:''}).join('');
+  if(!ex.some(e=>ordemEt(e)<ETAPAS.length))return `<div data-et="">${lista(ex)}</div>`;
+  return `<div class="prep"><h3 class="et">Preparação</h3><p class="tip">Aquecimento geral breve e séries leves e progressivas de ${esc(nomeHoje(ex[0]))}. Não contam como séries válidas e não devem cansar o músculo.</p></div>`+
+    [...ETAPAS,['','Sem etapa','']].map(([k,t,d],i)=>{const l=ex.filter(e=>ordemEt(e)===i);return l.length||k?`<div data-et="${k}"${l.length?'':' class="vz"'}><h3 class="et">${t}</h3>${d?`<p class="tip">${d}</p>`:''}${lista(l)}</div>`:''}).join('');
 }
 /* quem treina sem treinador vê, no fim do dia, o lembrete de procurar um profissional */
 const vPersonal=()=>alvo||legado||!perfil||perfil.treinador||vinc.a.length?'':`<div class="card aviso"><h3>Monte seu treino com um personal</h3><p class="tip">${EDUCATIVO}</p><div class="act"><button data-a="convt">Convidar meu treinador</button></div></div>`;
@@ -522,7 +532,7 @@ function vSemana(){
   <div class="top"><h2>${esc(tit)}</h2><button class="t" data-a="edia">Editar dia</button></div>
   <p class="note">${esc(D.obs)}</p>${vFeito(sm)}
   ${D.corrida?`<div class="card" style="margin-top:16px">${D.corrida!==tit?`<h3>${esc(D.corrida)}</h3>`:''}${S.corridas.length?(c=>`<p class="last"><b>Última corrida (${dataBR(c.data).slice(0,5)}):</b> ${esc(resumoC(c))}</p>`)(corridasOrd()[0]):'<p class="tip">Anote distância, tempo e esforço para acompanhar o pace.</p>'}<div class="act"><button class="p" data-a="ecor">Registrar corrida</button></div></div>`:''}
-  ${ex.length?porEtapa(ex,e=>{const nome=nomeHoje(e),sub=nome!==e.nome,u=ultimo(nome),f=u&&u.data===hoje(),dica=sub?S.exercicios.find(x=>x.nome===nome)?.dica:e.dica;return `<li class="card"><div class="log"><h3>${esc(nome)}</h3>${f?'':`<button class="t" data-a="troca" data-v="${esc(e.id)}" aria-label="Trocar ${esc(nome)} só por hoje">Trocar hoje</button>`}</div>
+  ${ex.length?porEtapa(ex,e=>{const nome=nomeHoje(e),sub=nome!==e.nome,u=ultimo(nome),f=u&&u.data===hoje(),dica=sub?S.exercicios.find(x=>x.nome===nome)?.dica:e.dica;return `<li class="card"><div class="log">${ex.length>1?alca(e.id,nome):''}<h3>${esc(nome)}</h3>${f?'':`<button class="t" data-a="troca" data-v="${esc(e.id)}" aria-label="Trocar ${esc(nome)} só por hoje">Trocar hoje</button>`}</div>
    ${sub?`<p class="tip">Só hoje, no lugar de ${esc(e.nome)}.</p>`:''}
    ${f?`<p class="feitoh"><b>✓ Feito hoje:</b> ${esc(resumo(u)||'sem números')}</p>`:`<dl class="nums">${[['Séries',e.series],['Repetições',e.reps],['Descanso',e.descanso],['Intensidade',e.intensidade]].map(x=>`<div><dt>${x[0]}</dt><dd>${esc(x[1]||'–')}</dd></div>`).join('')}</dl>
    ${dica?`<p class="tip">${esc(dica)}</p>`:''}${u?`<p class="last"><b>Último (${dataBR(u.data).slice(0,5)}):</b> ${esc(resumo(u)||'sem números')}</p>`:sub?'<p class="last">Ainda sem carga registrada neste exercício.</p>':''}`}${f&&rec.semana?'':vProxima({...e,nome},u,rec)}
@@ -798,6 +808,82 @@ function form(tit,campos,ok,extra=[],btn='Salvar',confere){
   if(!d.open)d.showModal();d.scrollTop=0;
 }
 const tira=(lista,id)=>()=>{S[lista]=S[lista].filter(x=>x.id!==id)};
+/* ---------- mudar a ordem ----------
+   Arrastar pela alça, com o dedo ou o mouse, ou usar as setas do teclado com a alça em foco.
+   Soltar em outra etapa também muda a etapa do exercício. */
+/* lista com o exercício id na etapa et, antes do exercício ante (ou no fim da etapa); null se nada muda */
+function moveEx(l,id,et,ante){
+  const e=l.find(x=>x.id===id);if(!e||ante===id)return null;
+  const novo=(e.etapa||'')===et?e:{...e,etapa:et},r=l.filter(x=>x!==e),i=ante==null?-1:r.findIndex(x=>x.id===ante);
+  r.splice(i<0?r.length:i,0,novo);
+  const ve=q=>q.filter(x=>x.dia===e.dia).sort((a,b)=>ordemEt(a)-ordemEt(b)).map(x=>x.id).join('\n');
+  return novo===e&&ve(l)===ve(r)?null:r;
+}
+const alca=(id,nome)=>`<button class="pega" data-p="${esc(id)}" aria-label="Mudar a ordem de ${esc(nome)}: arraste ou use as setas do teclado"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14v2H3zM3 9h14v2H3zM3 13h14v2H3z"/></svg></button>`;
+const alcaDe=id=>[...document.querySelectorAll('.pega')].find(b=>b.dataset.p===id);
+function poeOrdem(id,et,ante){
+  const l=moveEx(S.exercicios,id,et,ante);if(!l)return false;
+  const e=S.exercicios.find(x=>x.id===id),n=l.find(x=>x.id===id),t=n!==e&&ETAPAS.find(x=>x[0]===et);
+  muda(()=>{S.exercicios=l},t?`Ordem salva, agora em ${t[1]}`:'Ordem salva',1);return true;
+}
+let pegou=null,arrasta=null;
+function soltaTela(){
+  if(arrasta)cancelAnimationFrame(arrasta.raf);
+  arrasta=pegou=null;const m=$('#m');m.classList.remove('arr');m.style.paddingTop=m.style.paddingBottom='';
+}
+function comecaArrasto(){
+  const {li,y0,id}=pegou,m=$('#m'),dy=y0-li.getBoundingClientRect().top,vaga=document.createElement('li');
+  m.classList.add('arr');m.style.paddingBottom=innerHeight+'px';
+  const c=li.getBoundingClientRect();
+  vaga.className='vaga';vaga.style.height=c.height+'px';li.before(vaga);
+  li.classList.add('vai');li.style.width=c.width+'px';li.style.left=c.left+'px';
+  /* a lista encolheu: rola a página para o lugar do cartão continuar embaixo do dedo */
+  const falta=()=>vaga.getBoundingClientRect().top-(y0-dy);
+  scrollBy(0,falta());const f=falta();if(f<-1)m.style.paddingTop=-f+'px';
+  arrasta={id,li,vaga,dy,h:c.height,raf:0};passoArrasto();
+}
+function passoArrasto(){
+  const a=arrasta;if(!a)return;
+  const y=pegou.y,secs=[...document.querySelectorAll('#m [data-et]')],alto=70,baixo=innerHeight-130;
+  a.li.style.top=y-a.dy+'px';
+  if(y<alto&&secs[0].getBoundingClientRect().top<alto)scrollBy(0,-Math.min(14,(alto-y)/4+2));
+  else if(y>baixo&&secs[secs.length-1].getBoundingClientRect().bottom>baixo)scrollBy(0,Math.min(14,(y-baixo)/4+2));
+  const meio=y-a.dy+a.h/2,centro=x=>{const r=x.getBoundingClientRect();return r.top+r.height/2};
+  const sec=secs.filter((s,i)=>!i||centro(s.querySelector('.et'))<=meio).pop(),ul=sec.querySelector('.list');
+  const ante=[...ul.children].filter(x=>x!==a.li&&x!==a.vaga).find(x=>centro(x)>meio)||null;
+  const prox=x=>{do x=x.nextElementSibling;while(x===a.li);return x};
+  if(a.vaga.parentNode!==ul||prox(a.vaga)!==ante){if(ante)ul.insertBefore(a.vaga,ante);else ul.append(a.vaga)}
+  a.sec=sec;a.ante=ante;a.raf=requestAnimationFrame(passoArrasto);
+}
+function fimArrasto(salva){
+  if(!arrasta){pegou=null;return}
+  if(salva)passoArrasto();
+  const {id,li,sec,ante}=arrasta,topo=li.getBoundingClientRect().top,et=sec.dataset.et,antes=ante&&ante.querySelector('.pega').dataset.p;
+  soltaTela();
+  /* o que chegou da nuvem durante o arrasto entra antes, para a nova ordem não o apagar */
+  if(adiado)aplica();
+  if(!salva||!poeOrdem(id,et,antes))render();
+  const b=alcaDe(id);if(b)scrollBy(0,b.closest('li').getBoundingClientRect().top-Math.max(16,Math.min(topo,innerHeight-260)));
+}
+document.addEventListener('pointerdown',e=>{
+  const b=e.target.closest('.pega');if(!b||!e.isPrimary||e.button||pegou)return;
+  pegou={id:b.dataset.p,li:b.closest('li'),p:e.pointerId,y0:e.clientY,y:e.clientY};b.setPointerCapture(e.pointerId);
+});
+document.addEventListener('pointermove',e=>{
+  if(!pegou||e.pointerId!==pegou.p)return;pegou.y=e.clientY;
+  if(!arrasta&&Math.abs(e.clientY-pegou.y0)>4)comecaArrasto();
+});
+document.addEventListener('pointerup',e=>{if(pegou&&e.pointerId===pegou.p){pegou.y=e.clientY;fimArrasto(true)}});
+document.addEventListener('pointercancel',e=>{if(pegou&&e.pointerId===pegou.p)fimArrasto(false)});
+document.addEventListener('keydown',e=>{
+  if(arrasta){if(e.key==='Escape')fimArrasto(false);return}
+  const b=e.target.closest?.('.pega'),d={ArrowUp:-1,ArrowDown:1}[e.key];if(!b||!d)return;
+  e.preventDefault();
+  const id=b.dataset.p,l=doDia(dia),i=l.findIndex(x=>x.id===id),o=ordemEt(l[i]),viz=l[i+d];let foi;
+  if(viz&&ordemEt(viz)===o)foi=poeOrdem(id,l[i].etapa||'',d<0?viz.id:l[i+2]&&ordemEt(l[i+2])===o?l[i+2].id:null);
+  else if(l.some(x=>ordemEt(x)<ETAPAS.length)&&ETAPAS[o+d]){const n=l.find(x=>ordemEt(x)===o+d);foi=poeOrdem(id,ETAPAS[o+d][0],d>0&&n?n.id:null)}
+  if(foi){const n=alcaDe(id);n?.focus({preventScroll:true});n?.closest('li').scrollIntoView({block:'nearest'})}
+});
 function editaEx(id){
   const semEt='Sem etapa',e=S.exercicios.find(x=>x.id===id),v=e||{dia,series:'',reps:'',descanso:'',intensidade:'',nome:'',dica:''};
   const viz=e?doDia(e.dia):[],i=viz.indexOf(e);
