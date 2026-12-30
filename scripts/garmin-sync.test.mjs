@@ -29,10 +29,20 @@ test('converte a sessão de força, sem exigir distância', () => {
   assert.deepEqual(registro(a), { id: 'garmin-5', tipo: 'forca', ex: 'Musculação', reps: [], data: '2026-12-27', dia: 'Domingo', hora: '06:40', tempoS: 3300, esforco: null, obs: '', origem: 'garmin', titulo: 'Força', fcMedia: 148, fcMax: 171 });
   assert.equal(escolhe([registro(a)], [{ id: 'x', tipo: 'corrida', origem: 'manual', data: '2026-12-27', distanciaM: 8000 }], []).novas.length, 1);
 });
-test('aceita só corrida com distância', () => {
-  for (const k of ['trail_running', 'treadmill_running', 'virtual_run']) assert.ok(registro(ativ(1, { activityType: { typeKey: k } })), k);
-  for (const k of ['cycling', 'walking', 'indoor_cardio']) assert.equal(registro(ativ(1, { activityType: { typeKey: k } })), null, k);
-  assert.equal(registro(ativ(1, { distance: 0 })), null);
+test('qualquer outro tipo entra como atividade, inclusive um que ainda não existe', () => {
+  const c = (k, o) => registro(ativ(6, { activityType: { typeKey: k }, ...o }));
+  const { titulo, ...w } = c('walking');
+  assert.deepEqual(w, { id: 'garmin-6', tipo: 'atividade', esporte: 'walking', ex: 'Atividade', reps: [], data: '2026-12-27', dia: 'Domingo', hora: '06:40', distanciaM: 8012, tempoS: 2850, esforco: null, obs: '', origem: 'garmin', fcMedia: 148, fcMax: 171 });
+  for (const k of ['cycling', 'yoga', 'esporte_novo']) assert.deepEqual([c(k).tipo, c(k).esporte], ['atividade', k]);
+  const { distance, ...semDist } = ativ(7, { activityType: { typeKey: 'yoga' }, movingDuration: 60 });
+  assert.deepEqual([registro(semDist).distanciaM, registro(semDist).tempoS], [0, 2901]);
+  const manual = { id: 'x', tipo: 'corrida', origem: 'manual', data: '2026-12-27', distanciaM: 8000 };
+  assert.equal(escolhe([c('walking')], [manual], []).novas.length, 1);
+});
+test('corrida com distância é corrida; sem distância vira atividade; sem tempo não entra', () => {
+  for (const k of ['running', 'trail_running', 'treadmill_running', 'virtual_run']) assert.equal(registro(ativ(1, { activityType: { typeKey: k } })).tipo, 'corrida', k);
+  assert.equal(registro(ativ(1, { distance: 0 })).tipo, 'atividade');
+  assert.equal(registro(ativ(1, { duration: 0, movingDuration: 0 })), null);
 });
 test('formato inesperado falha mostrando nomes de campos, sem valores', () => {
   const { distance, ...a } = ativ(1);
@@ -76,7 +86,7 @@ test('sincroniza no Firestore, sem trazer de volta nem sobrescrever', { skip: !h
   await doc('supino', 'PATCH', { ex: { stringValue: 'Supino' }, data: { stringValue: '2026-12-20' }, reps: { arrayValue: {} } });
   const lista = [ativ(1), ativ(2, { activityType: { typeKey: 'strength_training' } }), ativ(3, { distance: 5000 })];
   const vistos = garmin(t, lista), roda = () => sincroniza({ chave: 'k', db, hoje: '2026-12-29', pausa: semPausa });
-  assert.deepEqual(await roda(), { atividades: 3, corridas: 2, forca: 1, novas: 3, repetidas: 0 });
+  assert.deepEqual(await roda(), { atividades: 3, corridas: 2, forca: 1, outras: 0, novas: 3, repetidas: 0 });
   assert.equal(vistos[1].u.searchParams.get('startDate'), '2025-12-29');
   const { id, ...esperado } = registro(lista[0]);
   const lido = (await db.registros('u1', '2026-01-01')).find(r => r.id === id);
