@@ -1226,16 +1226,20 @@ function desvincula(id){
 
 /* ---------- área do treinador ----------
    Abrir um aluno troca a conta de dados: as mesmas telas passam a mostrar a ficha e os registros dele. */
-let painel={};
+let painel={},meus=null; /* meus: os dados do próprio treinador, guardados enquanto um aluno está aberto */
 const com=(o,f)=>{const a=S;S=o;try{return f()}finally{S=a}};
 function abreAluno(uid_){
   const v=vinc.t.find(x=>x.aluno===uid_);if(!v)return;
+  if(!alvo)meus=nuvem;
   alvo={uid:uid_,nome:v.nomeAluno,id:v.id};aba='semana';dia=diaDe(hoje());filtro='';evoEx='';verFalta=false;
   document.body.classList.add('vendo');tela('Abrindo '+v.nomeAluno,'Se demorar, verifique a internet.');abreDados(uid_);scrollTo(0,0);
 }
 function voltaAlunos(){
   if(!alvo)return;alvo=null;aba='alunos';filtro='';evoEx='';dia=diaDe(hoje());
-  document.body.classList.remove('vendo');tela('Carregando','Só um instante.');abreDados(conta.uid);painel={};carregaPainel();
+  document.body.classList.remove('vendo');tela('Carregando','Só um instante.');abreDados(conta.uid);painel={};
+  /* volta na hora, mesmo sem internet; a escuta atualiza em seguida */
+  if(meus){nuvem=meus;meus=null;chegou()}
+  carregaPainel();
 }
 /* Sem evoluir: quatro treinos ou mais do exercício em pelo menos 3 semanas, e nenhum dos três últimos superou o anterior a eles. */
 function parados(regs,dia_=hoje()){
