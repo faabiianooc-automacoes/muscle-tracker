@@ -60,6 +60,7 @@ test('carga em texto só compara com o mesmo texto, e registro vazio é ignorado
 test('carga por série é comparada série a série',()=>{
   assert.equal(caiu(r('','x','30','10/10',{cargas:['30','28']}),r('','x','30','10/10',{cargas:['30','26']})),true);
   assert.equal(caiu(r('','x','30','10/10',{cargas:['30','28']}),r('','x','30','10/8',{cargas:['30','30']})),false);
+  assert.equal(caiu(r('','x','30','10/10'),r('','x','30','10/8',{cargas:['30','']})),false);
 });
 test('volta depois de mais de 3 semanas parado não conta',()=>{
   assert.equal(recuperacao(queda('Supino',['2026-11-01','2026-11-08','2026-12-15']),'2026-12-15').exs.size,0);

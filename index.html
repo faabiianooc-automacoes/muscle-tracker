@@ -279,8 +279,8 @@ function progressao(e,u){
 /* ---------- semana leve ----------
    Segue a orientação "Recuperação": desempenho em queda por duas sessões seguidas do mesmo exercício.
    Tudo é calculado a partir dos registros, então corrigir ou apagar um registro corrige o aviso. */
-/* carga de cada série: usa r.cargas quando houver carga por série, senão a carga única do registro */
-const cargaDaSerie=(r,i)=>String(r.cargas?.[i]||r.carga||'').trim().toLowerCase();
+/* carga de cada série: r.cargas quando variam (posição vazia = não anotada), senão a carga única do registro */
+const cargaDaSerie=(r,i)=>String((r.cargas?r.cargas[i]:r.carga)||'').trim().toLowerCase();
 const seriesDe=r=>r.reps.map((x,i)=>{const t=cargaDaSerie(r,i);return {reps:numero(x),kg:numero(t),t}}).filter(x=>x.reps>0);
 /* força estimada da série (Epley), a mesma conta do gráfico de desempenho */
 const forcaDe=x=>(x.kg||1)*(1+x.reps/30);
