@@ -38,13 +38,20 @@ header button{flex:none}
 #alert{background:#F3EAD3;color:#4A3D1C;padding:10px 0;font-size:.92rem}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:16px 0 12px}
 .week button{border:1px solid transparent;background:none;padding:8px 0;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;font-size:.84rem;color:var(--mut)}
-.week i{width:18px;height:4px;border-radius:2px;background:var(--act)}
-.week .run i{background:none;border:1px solid var(--edge)}
+.week button>span{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;min-height:14px}
+.mk{display:block;flex:none;width:14px;height:14px;border:2px solid var(--c,var(--edge));border-radius:3px}
+.mk.forca{--c:var(--forca)}.mk.corrida{--c:var(--corrida);border-radius:50%}
+.mk svg{display:block;width:10px;height:10px;fill:none;stroke:var(--card);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mk.ok{background:var(--c,var(--edge))}
+.semana{margin-top:14px}.semana .stats{margin-bottom:0}.semana .tip{margin-top:10px}
+.semana>button{margin:6px 0 -6px -10px}
+.falta{list-style:none;margin:8px 0 0;padding:0}.falta li{border-top:1px solid var(--line)}
+.falta button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:8px 0;text-align:left;white-space:normal;font-weight:400}
+.falta small{display:block;color:var(--mut);font-size:.84rem}
+.feito{display:flex;align-items:flex-start;gap:8px;margin-top:10px;font-size:.92rem}.feito .mk{margin-top:3px}
 .week [aria-pressed=true]{background:var(--soft);color:var(--ink);font-weight:700}
-.key{display:flex;gap:18px;font-size:.8rem;color:var(--mut)}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:.8rem;color:var(--mut)}
 .key span{display:flex;align-items:center;gap:7px}
-.key i{width:18px;height:4px;border-radius:2px;background:var(--act)}
-.key .run i{background:none;border:1px solid var(--edge)}
 .top{display:flex;align-items:flex-start;gap:8px;justify-content:space-between;margin:20px 0 6px}
 h2{font-size:1.35rem;letter-spacing:-.01em}
 .note{color:var(--mut);max-width:62ch}
@@ -303,13 +310,70 @@ function render(){
   $('#m').innerHTML={semana:vSemana,registro:vRegistro,guia:vGuia,evolucao:vEvolucao}[aba]();
   if(aba==='evolucao')ligaGrafico();
 }
+/* ---------- resumo da semana ----------
+   Cruza o plano com o que foi feito, de segunda a domingo. Um dia conta uma vez por tipo, tenha registro manual, do Garmin
+   ou os dois. Treino feito em outro dia cobre o do plano: vale o dia com mais exercícios em comum, depois o próprio dia,
+   depois o mais próximo. */
+const TIPOS=[['forca','Musculação'],['corrida','Corrida']];
+let verFalta=false;
+const planoDe=(d,k)=>k==='forca'?S.dias[d].sessao||(doDia(d).length?'Musculação':''):S.dias[d].corrida||'';
+function semanaAtual(){
+  const ini=segundaDe(hoje()),datas=DIAS.map((_,i)=>somaDias(ini,i)),naSem=l=>l.filter(x=>datas.includes(x.data));
+  /* corrida na esteira sem distância fica fora dos gráficos, mas cumpre a corrida do dia */
+  const semKm=c=>esporteDe(c)==='Corrida sem distância',ativ=naSem(S.atividades);
+  const sm={datas,regs:naSem(S.registros),forcas:naSem(S.forcas),corridas:naSem(S.corridas),semKm:ativ.filter(semKm),outras:ativ.filter(c=>!semKm(c))};
+  for(const [k] of TIPOS){
+    const plano=datas.map((_,i)=>i).filter(i=>planoDe(DIAS[i],k));
+    const feitos=datas.map((_,i)=>i).filter(i=>(k==='forca'?[...sm.regs,...sm.forcas]:[...sm.corridas,...sm.semKm]).some(x=>x.data===datas[i]));
+    const comum=(f,p)=>k==='forca'?new Set(sm.regs.filter(r=>r.data===datas[f]&&doDia(DIAS[p]).some(e=>e.nome===r.ex)).map(r=>r.ex)).size:0;
+    const cobre=new Map(),usado=new Map(); /* dia do plano -> dia feito, e o contrário */
+    feitos.flatMap(f=>plano.map(p=>({f,p,n:comum(f,p),dist:Math.abs(f-p)}))).sort((a,b)=>b.n-a.n||a.dist-b.dist||a.p-b.p)
+      .forEach(({f,p})=>{if(!cobre.has(p)&&!usado.has(f)){cobre.set(p,f);usado.set(f,p)}});
+    sm[k]={plano,feitos,cobre,usado,falta:plano.filter(p=>!cobre.has(p))};
+  }
+  return sm;
+}
+const marcaS=(k,ok)=>`<i class="mk ${k}${ok?' ok':''}">${ok?'<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 5.2l2.2 2.2L8 3"/></svg>':''}</i>`;
+function vFaixa(sm){
+  return `<div class="week">${DIAS.map((d,i)=>{
+    const l=TIPOS.flatMap(([k,n])=>[...(sm[k].feitos.includes(i)?[[k,1,n+' feita']]:[]),...(sm[k].falta.includes(i)?[[k,0,'falta '+n.toLowerCase()]]:[])]);
+    return `<button data-a="dia" data-v="${d}" aria-pressed="${d===dia}" aria-label="${[d,...l.map(x=>x[2])].join(', ')}">${d.slice(0,3)}<span>${l.map(x=>marcaS(x[0],x[1])).join('')}</span></button>`}).join('')}</div>
+  <div class="key"><span>${marcaS('forca')}Musculação</span><span>${marcaS('corrida')}Corrida</span><span>${marcaS('',1)}Feito</span></div>`;
+}
+function vResumo(sm){
+  const h=sm.datas.indexOf(hoje()),dist=sm.corridas.reduce((a,c)=>a+km(c),0),curta=d=>dataBR(d).slice(0,5);
+  const st=TIPOS.filter(([k])=>sm[k].plano.length||sm[k].feitos.length).map(([k,n])=>{
+    const {plano,feitos,cobre}=sm[k],extra=feitos.length-cobre.size;
+    const det=[k==='corrida'&&dist&&br(+dist.toFixed(1))+' km',plano.length?extra&&extra+' além do plano':'fora do plano'].filter(Boolean).join(', ');
+    return `<div><dt>${n}</dt><dd>${plano.length?cobre.size+' de '+plano.length:feitos.length}${det?`<small>${det}</small>`:''}</dd></div>`}).join('');
+  if(!st&&!sm.outras.length)return '';
+  const falta=TIPOS.flatMap(([k])=>sm[k].falta.map(i=>({k,i}))).sort((a,b)=>a.i-b.i),n=falta.length;
+  const outras=[...sm.outras.reduce((m,c)=>m.set(esporteDe(c),(m.get(esporteDe(c))||0)+1),new Map())].map(([t,q])=>t+(q>1?` (${q})`:'')).join(', ');
+  return `<section class="card semana"><h3>Sua semana, ${curta(sm.datas[0])} a ${curta(sm.datas[6])}</h3>${st?`<dl class="stats dois">${st}</dl>`:''}${outras?`<p class="tip">Outras atividades: ${esc(outras)}</p>`:''}
+  ${n?`<button class="t" data-a="falta" aria-expanded="${verFalta}">${verFalta?'Esconder o que falta':n===1?'Ver o que falta (1)':`Ver o que falta (${n})`}</button>${verFalta?`<ul class="falta">${falta.map(({k,i})=>`<li><button data-a="dia" data-v="${DIAS[i]}">${marcaS(k)}<span>${esc(planoDe(DIAS[i],k))}<small>${DIAS[i]}, ${curta(sm.datas[i])}${i===h?', hoje':i<h?', ficou para trás':''}</small></span></button></li>`).join('')}</ul>`:''}`
+   :sm.forca.plano.length+sm.corrida.plano.length?'<p class="tip"><b>Plano da semana completo.</b></p>':''}</section>`;
+}
+/* o que foi feito no dia escolhido, ou em que dia ele foi compensado */
+function vFeito(sm){
+  const i=DIAS.indexOf(dia),d=sm.datas[i],noDia=l=>l.filter(x=>x.data===d),em=j=>DIAS[j].toLowerCase()+', '+dataBR(sm.datas[j]).slice(0,5);
+  return TIPOS.flatMap(([k,n])=>{
+    const {feitos,cobre,usado}=sm[k],out=[];
+    if(feitos.includes(i)){
+      const p=usado.get(i),nomes=new Set(noDia(sm.regs).map(r=>r.ex)),plano=p===undefined?[]:doDia(DIAS[p]),q=plano.filter(e=>nomes.has(e.nome)).length;
+      const det=k==='corrida'?[...noDia(sm.corridas).map(resumoC),...noDia(sm.semKm).map(resumoA)]
+        :[nomes.size&&(q===nomes.size&&q<=plano.length?`${q} de ${conta_(plano.length,'exercício anotado','exercícios anotados')}`:conta_(nomes.size,'exercício anotado','exercícios anotados')),...noDia(sm.forcas).map(c=>'sessão do Garmin, '+resumoF(c))].filter(Boolean);
+      out.push(`<b>${n} feita:</b> ${esc(det.join('; '))}.${p!==undefined&&p!==i?` Conta como ${k==="corrida"?"a corrida":"o treino"} de ${DIAS[p].toLowerCase()}.`:''}`);
+    }
+    if(cobre.has(i)&&cobre.get(i)!==i)out.push(`<b>${esc(planoDe(dia,k))}:</b> cumprido em outro dia (${em(cobre.get(i))}).`);
+    return out.map(t=>`<p class="feito">${marcaS(k,1)}<span>${t}</span></p>`);
+  }).join('');
+}
 function vSemana(){
-  const sem=DIAS.map(d=>{const t=doDia(d).length>0;
-    return `<button class="${t?'':'run'}" data-a="dia" data-v="${d}" aria-pressed="${d===dia}" aria-label="${d}${t?', musculação':''}">${d.slice(0,3)}<i></i></button>`}).join('');
   const D=S.dias[dia],ex=doDia(dia),tit=D.sessao||(ex.length?'Musculação':D.corrida||'Dia livre');
-  return `<div class="week">${sem}</div><div class="key"><span><i></i>Com treino</span><span class="run"><i></i>Sem treino montado</span></div>
+  const sm=semanaAtual();
+  return `${vFaixa(sm)}${vResumo(sm)}
   <div class="top"><h2>${esc(tit)}</h2><button class="t" data-a="edia">Editar dia</button></div>
-  <p class="note">${esc(D.obs)}</p>
+  <p class="note">${esc(D.obs)}</p>${vFeito(sm)}
   ${D.corrida?`<div class="card" style="margin-top:16px">${D.corrida!==tit?`<h3>${esc(D.corrida)}</h3>`:''}${S.corridas.length?(c=>`<p class="last"><b>Última corrida (${dataBR(c.data).slice(0,5)}):</b> ${esc(resumoC(c))}</p>`)(corridasOrd()[0]):'<p class="tip">Anote distância, tempo e esforço para acompanhar o pace.</p>'}<div class="act"><button class="p" data-a="ecor">Registrar corrida</button></div></div>`:''}
   ${ex.length?`<ul class="list">${ex.map(e=>{const u=ultimo(e.nome);return `<li class="card"><h3>${esc(e.nome)}</h3>
    <dl class="nums">${[['Séries',e.series],['Repetições',e.reps],['Descanso',e.descanso],['Intensidade',e.intensidade]].map(x=>`<div><dt>${x[0]}</dt><dd>${esc(x[1]||'–')}</dd></div>`).join('')}</dl>
@@ -676,7 +740,8 @@ async function excel(){
 }
 const acoes={
   entrar,sair,recarrega:()=>location.reload(),med:v=>{evoM=v;render();$(`.seg [data-v="${v}"]`).focus({preventScroll:true})},
-  tab:v=>{aba=v;render();scrollTo(0,0)},dia:v=>{dia=v;render();$(`.week [data-v="${v}"]`).focus({preventScroll:true})},
+  tab:v=>{aba=v;render();scrollTo(0,0)},dia:v=>{dia=v;verFalta=false;render();$(`.week [data-v="${v}"]`).focus({preventScroll:true})},
+  falta:()=>{verFalta=!verFalta;render();$('[data-a=falta]').focus({preventScroll:true})},
   edia:editaDia,cop:copiaDia,rem:v=>muda(tira('exercicios',v),'Exercício removido',1),limpa:limpaDia,eex:editaEx,ereg:v=>editaReg(v),ecor:v=>editaCorrida(v),efor:v=>editaGarmin('forcas',v),eati:v=>editaGarmin('atividades',v),evot:v=>{evoT=v;render();$(`.seg [data-v="${v}"]`).focus({preventScroll:true})},reg:v=>editaReg(null,S.exercicios.find(e=>e.id===v)),egui:editaGuia,gsync:sincGarmin,menu,
   fecha:()=>$('#dlg').close(),
   xls:()=>{$('#dlg').close();excel()},
