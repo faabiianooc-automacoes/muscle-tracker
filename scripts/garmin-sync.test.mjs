@@ -99,6 +99,9 @@ test('sincroniza no Firestore, sem trazer de volta nem sobrescrever', { skip: !h
   const fim = await db.registros('u1', '2026-01-01');
   assert.deepEqual(fim.map(r => r.id).sort(), ['garmin-2', 'garmin-3', 'garmin-4', 'supino']);
   assert.equal(fim.find(r => r.id === 'garmin-3').esforco, 7);
+  /* outra pessoa entrou no app: continua valendo a conta que já sincronizava */
+  await real(`${base}/v1/projects/${projeto}/databases/(default)/documents/usuarios/a0`, { method: 'PATCH', headers: { Authorization: 'Bearer owner' }, body: JSON.stringify({ fields: { nome: { stringValue: 'Ana' } } }) });
+  assert.equal(await db.usuario(), 'u1');
   assert.equal((await roda()).novas, 0);
   /* estado gravado antes de existir a força: relê os 12 meses e a apagada continua fora */
   await db.grava('u1', [], { ids: ['garmin-1', 'garmin-3', 'garmin-4'], ultima: '2026-12-29' });
