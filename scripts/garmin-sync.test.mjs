@@ -58,6 +58,18 @@ test('uma corrida à mão vale por uma só do Garmin', () => {
   const c = [registro(ativ(1)), registro(ativ(2))];
   assert.equal(escolhe(c, [{ id: 'x', tipo: 'corrida', origem: 'manual', data: '2026-12-27', distanciaM: 8000 }], []).novas.length, 1);
 });
+test('cardio à mão vale pelo equivalente do Garmin, por distância ou por tempo', () => {
+  const g = (k, o = {}) => registro(ativ(1, { activityType: { typeKey: k }, ...o }));
+  const m = (esporte, distanciaM, tempoS, o = {}) => ({ id: 'x', tipo: 'atividade', esporte, origem: 'manual', data: '2026-12-27', distanciaM, tempoS, ...o });
+  const novas = (c, manual) => escolhe([c], [manual], []).novas.length;
+  assert.equal(novas(g('road_biking'), m('cycling', 8200, 100)), 0);
+  assert.equal(novas(g('walking'), m('walking', 0, 2700)), 0);
+  assert.equal(novas(g('running', { distance: 0 }), m('running', 0, 3000)), 0);
+  assert.equal(novas(g('walking'), m('walking', 0, 1200)), 1);
+  assert.equal(novas(g('walking'), m('cycling', 8000, 2850)), 1);
+  assert.equal(novas(g('walking'), m('walking', 8000, 2850, { data: '2026-12-26' })), 1);
+  assert.equal(novas(g('strength_training'), m('indoor_cardio', 0, 2900)), 1);
+});
 test('chave recusada explica o que fazer e não aparece no erro', async t => {
   t.mock.method(globalThis, 'fetch', async () => new Response('segredo', { status: 401 }));
   await assert.rejects(tokenGarmin('segredo', semPausa), e => /GARMIN_API_KEY/.test(e.message) && !/segredo\b(?! GARMIN)/.test(e.message));
