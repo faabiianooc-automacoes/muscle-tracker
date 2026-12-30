@@ -12,7 +12,7 @@ Testes: `node --test scripts/semana-leve.test.mjs`
 
 O workflow [Sincronizar Garmin](.github/workflows/garmin.yml) roda a cada 3 horas e copia todas as atividades do Garmin Connect para o app. Na primeira vez, traz os últimos 12 meses.
 
-Da sessão de força vêm título, duração e frequência cardíaca. As cargas continuam anotadas no app. Um dia com carga anotada e sessão do Garmin conta como um treino só. Caminhada, bicicleta, natação e qualquer outro tipo aparecem no Registro com o nome do tipo, e não entram nos números de corrida nem nos gráficos.
+Da sessão de força vêm título, duração e frequência cardíaca. As cargas continuam anotadas no app. Um dia com carga anotada e sessão do Garmin conta como um treino só. Caminhada, bicicleta, natação e qualquer outro tipo aparecem no Registro e na Evolução com o nome do tipo, e não entram nos números de corrida.
 
 Segredos do repositório, em Settings, Secrets and variables, Actions:
 
