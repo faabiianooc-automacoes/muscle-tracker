@@ -4,6 +4,7 @@
 
 - Qualquer pessoa entra com a conta Google, autoriza o uso dos dados e cria a ficha (modelo geral, em branco ou à espera do treinador).
 - Aluno e treinador se vinculam por um link de convite, criado por qualquer um dos dois, que vale 7 dias e uma vez. O treinador vê a ficha e os registros do aluno e muda só a ficha. Os dois podem desfazer o vínculo.
+- O treino pode ser montado por etapas (preparação, prioritário, complementares, isoladores e finalização opcional), por dia ou pela semana de exemplo. O app se apresenta como educativo e indica o acompanhamento de um personal com CREF. Testes: `node --test scripts/etapas.test.mjs`
 - Quem garante o acesso é [firestore.rules](firestore.rules), não a tela. Testes: `cd testes-regras && npm ci && npm test` (precisa de Java 11 ou mais novo).
 - Enquanto as regras novas não estão publicadas, o app funciona como antes, só para a conta já autorizada.
 
