@@ -87,6 +87,12 @@ dialog h2{font-size:1.25rem;margin-bottom:14px}
 .f label{grid-column:span 6;font-size:.88rem;font-weight:600;display:grid;gap:4px;align-content:end;min-width:0}
 .f .leva{display:flex;gap:12px;align-items:center;font-weight:400}.leva input{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--act);margin:0}
 .f .h{grid-column:span 3}.f .q{grid-column:span 2}
+/* registro de carga: com .var, cada série tem a própria carga e o campo de carga única some */
+.f .cs,.f.var .cu{display:none}.f.var .cs{display:grid}.f.var .sr{grid-column:span 3}.f.var .dt{grid-column:span 6}.f .leva.vs{grid-column:span 4;align-self:end;min-height:46px}
+.feitoh{font-size:.92rem;margin-top:8px;font-variant-numeric:tabular-nums}.feitoh b{color:var(--act)}
+.card .log h3{padding-top:10px}.card .log+.tip{margin-top:2px}
+.subs{margin-top:12px}.subs button{white-space:normal;overflow-wrap:anywhere}.subs small{display:block;font-size:.84rem;font-weight:400;color:var(--mut);font-variant-numeric:tabular-nums}
+#dt:focus{outline:none}
 input,select,textarea{width:100%;min-width:0;min-height:46px;border:1px solid var(--edge);border-radius:9px;background:var(--field);padding:9px 11px;font-size:16px;font-weight:400}
 textarea{resize:vertical;min-height:96px}
 .foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
@@ -164,7 +170,7 @@ function valido(o){
     &&(o.corridas===undefined||objs(o.corridas)&&o.corridas.every(c=>/^[\w-]{1,100}$/.test(c.id)&&c.tipo==='corrida'&&/^\d{4}-\d\d-\d\d$/.test(c.data)))
     &&(o.forcas===undefined||objs(o.forcas)&&o.forcas.every(c=>/^[\w-]{1,100}$/.test(c.id)&&c.tipo==='forca'&&/^\d{4}-\d\d-\d\d$/.test(c.data)))
     &&(o.atividades===undefined||objs(o.atividades)&&o.atividades.every(c=>/^[\w-]{1,100}$/.test(c.id)&&c.tipo==='atividade'&&/^\d{4}-\d\d-\d\d$/.test(c.data)))
-    &&o.registros.every(r=>/^[\w-]{1,100}$/.test(r.id)&&Array.isArray(r.reps)&&/^\d{4}-\d\d-\d\d$/.test(r.data));
+    &&o.registros.every(r=>/^[\w-]{1,100}$/.test(r.id)&&Array.isArray(r.reps)&&(r.cargas===undefined||Array.isArray(r.cargas))&&/^\d{4}-\d\d-\d\d$/.test(r.data));
 }
 let S=copia(PADRAO), aba='semana', dia=diaDe(hoje()), filtro='', evoEx='', evoM='carga', evoT='treino', evoN=12, evoNT=0, evoD='';
 function aviso(t){const a=$('#alert');a.hidden=!t;a.firstElementChild.textContent=t||''}
@@ -259,7 +265,7 @@ async function sair(){
   if((pend.f||pend.r)&&pronto){$('#dlg').close();toast('Há alterações ainda não enviadas. Conecte-se antes de sair.');return}
   sair_.forEach(f=>f());
   try{await A.signOut(auth);await F.terminate(db);await F.clearIndexedDbPersistence(db)}catch(e){console.warn(e)}
-  try{localStorage.removeItem(KEY+'-migrado');localStorage.removeItem(KG);localStorage.removeItem(KD)}catch(e){}
+  try{localStorage.removeItem(KEY+'-migrado');localStorage.removeItem(KG);localStorage.removeItem(KT);localStorage.removeItem(KD)}catch(e){}
   location.reload();
 }
 let tt;
@@ -276,7 +282,21 @@ function muda(fn,msg,desfazer){
 const doDia=d=>S.exercicios.filter(e=>e.dia===d);
 const ordenados=()=>S.registros.map((r,i)=>[r,i]).sort((a,b)=>b[0].data.localeCompare(a[0].data)||b[1]-a[1]).map(x=>x[0]);
 const ultimo=n=>ordenados().find(r=>r.ex===n);
-const resumo=r=>[r.carga&&(/^[\d.,\s]+$/.test(r.carga)?r.carga.trim()+' kg':r.carga),r.reps.some(Boolean)&&r.reps.map(x=>x||'–').join(' / ')+' reps',r.rir&&'RIR '+r.rir].filter(Boolean).join(', ');
+const comKg=c=>/^[\d.,\s]+$/.test(c)?c.trim()+' kg':c;
+/* carga diferente por série: r.cargas acompanha r.reps, e r.carga guarda a maior delas.
+   Sem r.cargas (todos os registros antigos e quem usa um peso só), r.carga vale para todas as séries. */
+const paresDe=r=>r.reps.map((x,i)=>[r.cargas?.[i]||'',x||'']).filter(x=>x[0]||x[1]);
+const resumo=r=>[...(r.cargas?[paresDe(r).map(([c,x])=>`${c?comKg(c):'–'} × ${x||'–'}`).join(' / ')]:[r.carga&&comKg(r.carga),r.reps.some(Boolean)&&r.reps.map(x=>x||'–').join(' / ')+' reps']),r.rir&&'RIR '+r.rir].filter(Boolean).join(', ');
+/* troca de exercício só por hoje: fica neste aparelho, fora da ficha, e vence sozinha no dia seguinte */
+const KT=KEY+'-trocas';
+let trocas={d:'',t:{}};try{const o=JSON.parse(localStorage.getItem(KT));if(o&&o.t)trocas=o}catch(e){}
+const nomeHoje=e=>trocas.d===hoje()&&Object.hasOwn(trocas.t,e.id)?trocas.t[e.id]:e.nome;
+function poeTroca(id,nome){
+  if(trocas.d!==hoje())trocas={d:hoje(),t:{}};
+  if(nome)trocas.t[id]=nome;else delete trocas.t[id];
+  try{localStorage.setItem(KT,JSON.stringify(trocas))}catch(e){}
+  render();
+}
 /* Progressão dupla: compara o último registro (u) com a faixa, as séries e o RIR do exercício (e).
    Devolve null quando a ficha ou o registro não têm números suficientes para decidir. */
 function progressao(e,u){
@@ -428,7 +448,7 @@ function vFeito(sm){
   return TIPOS.flatMap(([k,n])=>{
     const {feitos,cobre,usado}=sm[k],out=[];
     if(feitos.includes(i)){
-      const p=usado.get(i),nomes=new Set(noDia(sm.regs).map(r=>r.ex)),plano=p===undefined?[]:doDia(DIAS[p]),q=plano.filter(e=>nomes.has(e.nome)).length;
+      const p=usado.get(i),nomes=new Set(noDia(sm.regs).map(r=>r.ex)),plano=p===undefined?[]:doDia(DIAS[p]),q=plano.filter(e=>nomes.has(d===hoje()?nomeHoje(e):e.nome)).length;
       const det=k==='corrida'?[...noDia(sm.corridas).map(resumoC),...noDia(sm.semKm).map(resumoA)]
         :[nomes.size&&(q===nomes.size&&q<=plano.length?`${q} de ${conta_(plano.length,'exercício anotado','exercícios anotados')}`:conta_(nomes.size,'exercício anotado','exercícios anotados')),...noDia(sm.forcas).map(c=>'sessão do Garmin, '+resumoF(c))].filter(Boolean);
       out.push(`<b>${n} feita:</b> ${esc(det.join('; '))}.${p!==undefined&&p!==i?` Conta como ${k==="corrida"?"a corrida":"o treino"} de ${DIAS[p].toLowerCase()}.`:''}`);
@@ -444,10 +464,11 @@ function vSemana(){
   <div class="top"><h2>${esc(tit)}</h2><button class="t" data-a="edia">Editar dia</button></div>
   <p class="note">${esc(D.obs)}</p>${vFeito(sm)}
   ${D.corrida?`<div class="card" style="margin-top:16px">${D.corrida!==tit?`<h3>${esc(D.corrida)}</h3>`:''}${S.corridas.length?(c=>`<p class="last"><b>Última corrida (${dataBR(c.data).slice(0,5)}):</b> ${esc(resumoC(c))}</p>`)(corridasOrd()[0]):'<p class="tip">Anote distância, tempo e esforço para acompanhar o pace.</p>'}<div class="act"><button class="p" data-a="ecor">Registrar corrida</button></div></div>`:''}
-  ${ex.length?`<ul class="list">${ex.map(e=>{const u=ultimo(e.nome);return `<li class="card"><h3>${esc(e.nome)}</h3>
-   <dl class="nums">${[['Séries',e.series],['Repetições',e.reps],['Descanso',e.descanso],['Intensidade',e.intensidade]].map(x=>`<div><dt>${x[0]}</dt><dd>${esc(x[1]||'–')}</dd></div>`).join('')}</dl>
-   <p class="tip">${esc(e.dica)}</p>${u?`<p class="last"><b>Último (${dataBR(u.data).slice(0,5)}):</b> ${esc(resumo(u)||'sem números')}</p>`:''}${vProxima(e,u,rec)}
-   <div class="act"><button class="p" data-a="reg" data-v="${esc(e.id)}">Registrar</button>${botaoDescanso(e)}<span><button class="t" data-a="eex" data-v="${esc(e.id)}" aria-label="Editar ${esc(e.nome)}">Editar</button><button class="t d" data-a="rem" data-v="${esc(e.id)}" aria-label="Remover ${esc(e.nome)}">Remover</button></span></div></li>`}).join('')}</ul>`:'<p class="empty">Monte o treino deste dia: copie o de outro dia e ajuste, ou adicione os exercícios um a um.</p>'}
+  ${ex.length?`<ul class="list">${ex.map(e=>{const nome=nomeHoje(e),sub=nome!==e.nome,u=ultimo(nome),f=u&&u.data===hoje(),dica=sub?S.exercicios.find(x=>x.nome===nome)?.dica:e.dica;return `<li class="card"><div class="log"><h3>${esc(nome)}</h3>${f?'':`<button class="t" data-a="troca" data-v="${esc(e.id)}" aria-label="Trocar ${esc(nome)} só por hoje">Trocar hoje</button>`}</div>
+   ${sub?`<p class="tip">Só hoje, no lugar de ${esc(e.nome)}.</p>`:''}
+   ${f?`<p class="feitoh"><b>✓ Feito hoje:</b> ${esc(resumo(u)||'sem números')}</p>`:`<dl class="nums">${[['Séries',e.series],['Repetições',e.reps],['Descanso',e.descanso],['Intensidade',e.intensidade]].map(x=>`<div><dt>${x[0]}</dt><dd>${esc(x[1]||'–')}</dd></div>`).join('')}</dl>
+   ${dica?`<p class="tip">${esc(dica)}</p>`:''}${u?`<p class="last"><b>Último (${dataBR(u.data).slice(0,5)}):</b> ${esc(resumo(u)||'sem números')}</p>`:sub?'<p class="last">Ainda sem carga registrada neste exercício.</p>':''}`}${f&&rec.semana?'':vProxima({...e,nome},u,rec)}
+   <div class="act">${f?`<button data-a="ereg" data-v="${esc(u.id)}" aria-label="Corrigir registro de ${esc(nome)}">Corrigir</button>`:`<button class="p" data-a="reg" data-v="${esc(e.id)}" aria-label="Registrar ${esc(nome)}">Registrar</button>${botaoDescanso({...e,nome})}`}<span><button class="t" data-a="eex" data-v="${esc(e.id)}" aria-label="Editar ${esc(e.nome)}">Editar</button><button class="t d" data-a="rem" data-v="${esc(e.id)}" aria-label="Remover ${esc(e.nome)}">Remover</button></span></div></li>`}).join('')}</ul>`:'<p class="empty">Monte o treino deste dia: copie o de outro dia e ajuste, ou adicione os exercícios um a um.</p>'}
   <div class="foot"><button class="p" data-a="eex">Adicionar exercício</button><button data-a="cop">Copiar de outro dia</button></div>${ex.length?`<div class="foot"><button class="t d" data-a="limpa">Limpar exercícios do dia</button></div>`:''}`;
 }
 const SO_CORRIDA='#corridas#',SO_FORCA='#forcas#',SO_ATIV='#ativ#';
@@ -531,13 +552,14 @@ function vEvoAmbos(){
   <div class="card"><table><thead><tr><th scope="col">Semana de</th><th scope="col">Musculação</th><th scope="col">Corridas</th><th scope="col">Km</th></tr></thead><tbody>${[...sem].reverse().map(w=>`<tr><td>${dataBR(w.d).slice(0,6)+w.d.slice(2,4)}${tag(w,mel,pior,['melhor','mais fraca'])}</td><td>${w.treinos}</td><td>${w.corridas}</td><td>${br(+w.km.toFixed(1))}</td></tr>`).join('')}</tbody></table></div>`;
 }
 /* Desempenho do treino inteiro. Força de cada exercício no dia = carga × (1 + repetições da melhor série / 30),
-   a estimativa de Epley, comparada com a média do mesmo exercício no período. A nota do dia é a média dessas diferenças,
+   a estimativa de Epley (com carga por série, vale a melhor série), comparada com a média do mesmo exercício no período. A nota do dia é a média dessas diferenças,
    então um dia de pernas não ganha de um dia de ombros só porque usa mais peso. Sem carga em número, compara
    só registros com o mesmo texto de carga. */
 function desempenho(regs){
   const ex=new Map();
   regs.forEach(r=>{const n=numero(r.carga),rp=Math.max(0,...r.reps.map(numero).filter(x=>x!=null));if(!rp||n===0)return;
-    const k=JSON.stringify([r.ex,n==null?(r.carga||'').trim().toLowerCase():0]),v=(n??1)*(1+rp/30),m=ex.get(k)||new Map();
+    const porSerie=r.cargas&&n!=null?Math.max(0,...paresDe(r).map(([c,x])=>(numero(c)||0)*(numero(x)?1+numero(x)/30:0))):0;if(r.cargas&&n!=null&&!porSerie)return;
+    const k=JSON.stringify([r.ex,n==null?(r.carga||'').trim().toLowerCase():0]),v=porSerie||(n??1)*(1+rp/30),m=ex.get(k)||new Map();
     m.set(r.data,Math.max(v,m.get(r.data)||0));ex.set(k,m)});
   const dias=new Map();
   ex.forEach(m=>{if(m.size<2)return;const md=[...m.values()].reduce((a,b)=>a+b,0)/m.size;m.forEach((v,d)=>{const l=dias.get(d)||[];l.push(v/md-1);dias.set(d,l)})});
@@ -573,7 +595,7 @@ function vEvoTreino(){
   return topoF+`<div class="seg" role="group" aria-label="Medida">${[['carga','Carga'],['reps','Total de repetições']].map(x=>`<button data-a="med" data-v="${x[0]}" aria-pressed="${evoM===x[0]}">${x[1]}</button>`).join('')}</div>
   ${pts.length?vDestaques([['Melhor treino',br(mel.v)+un,dataBR(mel.d)],...(pior?[['Pior treino',br(pior.v)+un,dataBR(pior.d)]]:[]),[evoNT?'No período':'Desde o início',dif==null?'–':(dif>0?'+':dif<0?'−':'')+br(Math.abs(dif))+un,'do primeiro ao último treino'],['Dias registrados',pts.length,'']]):''}
   <div class="card">${pts.length>1?`<h3>${evoM==='carga'?'Carga por treino (kg)':'Repetições somadas por treino'}</h3><div class="graf" id="graf"></div>`:`<p class="tip">${pts.length?'Com mais um treino registrado, o gráfico aparece aqui.':'Nenhum registro deste exercício tem '+(evoM==='carga'?'carga em números.':'repetições anotadas.')}</p>`}</div>
-  <div class="card" style="margin-top:10px"><table><thead><tr><th scope="col">Data</th><th scope="col">Carga</th><th scope="col">Repetições</th><th scope="col">RIR</th></tr></thead><tbody>${regs.map(r=>`<tr><td>${dataBR(r.data)}${pior?tag(r,mel.r,pior.r,TREINO):''}</td><td>${esc(numero(r.carga)!=null?br(numero(r.carga))+' kg':r.carga||'–')}</td><td>${esc(r.reps.some(Boolean)?r.reps.map(x=>x||'–').join(' / '):'–')}</td><td>${esc(r.rir||'–')}</td></tr>`).join('')}</tbody></table></div>`;
+  <div class="card" style="margin-top:10px"><table><thead><tr><th scope="col">Data</th><th scope="col">Carga</th><th scope="col">Repetições</th><th scope="col">RIR</th></tr></thead><tbody>${regs.map(r=>`<tr><td>${dataBR(r.data)}${pior?tag(r,mel.r,pior.r,TREINO):''}</td><td>${esc(r.cargas?r.cargas.map(x=>x||'–').join(' / '):numero(r.carga)!=null?br(numero(r.carga))+' kg':r.carga||'–')}</td><td>${esc(r.reps.some(Boolean)?r.reps.map(x=>x||'–').join(' / '):'–')}</td><td>${esc(r.rir||'–')}</td></tr>`).join('')}</tbody></table></div>`;
 }
 const ligaGrafico=()=>desenha.forEach(f=>f());
 /* o: cor, fmt (valor em texto), un (unidade), rotulo, dica(p), inv (menor valor em cima), passos (intervalos do eixo),
@@ -689,18 +711,72 @@ function copiaDia(){
   fr.elements.de.onchange=lista;cx.onchange=conta;lista();
 }
 const limpaDia=()=>muda(()=>{S.exercicios=S.exercicios.filter(e=>e.dia!==dia);S.dias[dia].sessao=''},'Exercícios do dia removidos',1);
+/* troca só por hoje: primeiro os nomes parecidos com o da ficha, depois os feitos há menos tempo */
+function editaTroca(id){
+  const e=S.exercicios.find(x=>x.id===id),d=$('#dlg'),atual=nomeHoje(e),noDia=new Set([...doDia(e.dia).map(nomeHoje),e.nome]);
+  const chave=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),pal=t=>new Set(chave(t).split(/[^a-z0-9]+/).filter(x=>x.length>3)),alvo=pal(e.nome);
+  const ult=new Map();ordenados().forEach(r=>{if(!ult.has(r.ex))ult.set(r.ex,r)});
+  const ops=[...new Set([...S.exercicios.map(x=>x.nome),...ult.keys()])].filter(n=>!noDia.has(n))
+    .map(n=>({n,u:ult.get(n),p:[...pal(n)].filter(x=>alvo.has(x)).length})).sort((a,b)=>b.p-a.p||(b.u?.data||'').localeCompare(a.u?.data||'')||a.n.localeCompare(b.n,'pt'));
+  d.innerHTML=`<h2 id="dt" tabindex="-1">Trocar só por hoje</h2><p class="note" style="margin-bottom:12px">No lugar de ${esc(e.nome)}. A ficha não muda, e amanhã o exercício volta sozinho.</p>
+  ${atual!==e.nome?`<div class="menu" style="margin-bottom:12px"><button data-n="">Voltar para ${esc(e.nome)}</button></div>`:''}
+  <input id="busca" aria-label="Buscar ou escrever outro exercício" placeholder="Buscar ou escrever outro" autocomplete="off" maxlength="120">
+  <div class="menu subs"></div><div class="foot"><button data-a="fecha">Cancelar</button></div>`;
+  const cx=d.querySelector('.subs'),b=$('#busca');
+  const lista=()=>{const q=b.value.trim(),k=chave(q),l=ops.filter(o=>chave(o.n).includes(k)),ja=[...noDia].some(n=>chave(n)===k);
+    cx.innerHTML=l.map(o=>`<button data-n="${esc(o.n)}">${esc(o.n)}<small>${o.u?`Último (${dataBR(o.u.data).slice(0,5)}): ${esc(resumo(o.u)||'sem números')}`:'Sem carga registrada'}</small></button>`).join('')
+      +(!q||l.some(o=>chave(o.n)===k)?'':ja?'<p>Este exercício já está no treino deste dia.</p>':`<button data-n="${esc(q)}">Usar “${esc(q)}”<small>Exercício novo, sem histórico</small></button>`)};
+  b.oninput=lista;lista();
+  d.querySelectorAll('.menu').forEach(m=>m.onclick=ev=>{const x=ev.target.closest('[data-n]');if(!x)return;d.close();poeTroca(id,x.dataset.n);toast(x.dataset.n?'Trocado só por hoje':'De volta ao exercício da ficha')});
+  d.showModal();$('#dt').focus();d.scrollTop=0;
+}
+const MAXS=12;
 function editaReg(id,ex){
-  const r=S.registros.find(x=>x.id===id),u=ex&&ultimo(ex.nome);
-  const v=r||{data:hoje(),ex:ex?ex.nome:'',carga:'',reps:[],rir:'',obs:''};
-  const doPlano=parseInt((ex||S.exercicios.find(e=>e.nome===v.ex)||{}).series)||3;
-  const n=Math.min(12,Math.max(1,doPlano,v.reps.length));
-  const c=[['ex','Exercício',v.ex,{req:1,list:1}],['data','Data',v.data,{t:'date',req:1,c:'h'}],['carga','Carga (kg)',v.carga,{c:'h',im:'decimal',ph:u?u.carga:''}]];
-  for(let i=0;i<n;i++)c.push(['s'+i,`Série ${i+1} reps`,v.reps[i]||'',{c:'q',im:'numeric',ph:u?u.reps[i]:''}]);
-  c.push(['rir','RIR final',v.rir,{c:'q',im:'numeric'}],['obs','Observações',v.obs,{t:'area'}]);
+  const r=S.registros.find(x=>x.id===id),v=r||{data:hoje(),ex:ex?ex.nome:'',obs:''};
+  const c=[['ex','Exercício',v.ex,{req:1,list:1}],['data','Data',v.data,{t:'date',req:1,c:'h dt'}],['carga','Carga (kg)','',{c:'h cu',im:'decimal'}]];
+  for(let i=0;i<MAXS;i++)c.push(['c'+i,`Série ${i+1} kg`,'',{c:'h cs',im:'decimal'}],['s'+i,`Série ${i+1} reps`,'',{c:'q sr',im:'numeric'}]);
+  c.push(['rir','RIR final','',{c:'q',im:'numeric'}],['obs','Observações',v.obs,{t:'area'}]);
+  let n=3,varia;
   form(r?'Editar registro':'Registrar carga',c,f=>{
     const novo={data:f.data,dia:diaDe(f.data),ex:f.ex,carga:f.carga,reps:Array.from({length:n},(_,i)=>f['s'+i]),rir:f.rir,obs:f.obs};
-    muda(()=>{r?Object.assign(r,novo):S.registros.push({id:uid(),...novo})},'Registro salvo')},
+    if(varia.checked){
+      const cs=Array.from({length:n},(_,i)=>f['c'+i]),usa=cs.filter((x,i)=>x||novo.reps[i]);
+      novo.carga=cs.reduce((m,x)=>!m||(numero(x)??-1)>(numero(m)??-1)?x:m,'');
+      /* só guarda a carga por série quando ela muda de verdade */
+      if(new Set(usa).size>1)novo.cargas=cs;
+    }
+    muda(()=>{if(r){delete r.cargas;Object.assign(r,novo)}else S.registros.push({id:uid(),...novo})},'Registro salvo')},
    r?[{l:'Excluir',c:'d',f:()=>muda(tira('registros',id),'Registro excluído',1)}]:[]);
+  const fr=$('#dlg form'),el=fr.elements,cx=fr.querySelector('.f'),l=document.createElement('label'),nota=document.createElement('div');
+  l.className='leva vs';l.innerHTML='<input type="checkbox"><span>Carga diferente em cada série</span>';varia=l.firstChild;
+  el.rir.closest('label').after(l);nota.style.marginBottom='12px';cx.before(nota);
+  const modo=()=>cx.classList.toggle('var',varia.checked);
+  /* base: o próprio registro, ao editar, ou o último treino do exercício, que já entra preenchido */
+  const rec=recuperacao(S.registros);
+  const poe=(nome,base)=>{
+    const plano=ex&&nome===ex.nome?ex:S.exercicios.find(e=>e.nome===nome);
+    n=Math.min(MAXS,Math.max(1,parseInt(plano?.series)||3,r?r.reps.length:0));
+    el.carga.value=base?.carga||'';el.rir.value=base?.rir||'';varia.checked=!!base?.cargas;
+    for(let i=0;i<MAXS;i++){el['s'+i].value=i<n&&base?.reps[i]||'';el['c'+i].value=i<n&&base?.cargas?.[i]||'';
+      el['s'+i].closest('label').hidden=el['c'+i].closest('label').hidden=i>=n}
+    modo();
+    nota.innerHTML=r||!base?'':`<p class="tip">Preenchido com o treino de ${dataBR(base.data).slice(0,5)}. Mude só o que foi diferente.</p>${plano&&(rec.semana||rec.exs.has(nome)||progressao(plano,base)?.sobe)?vProxima(plano,base,rec):''}`;
+    nota.hidden=!nota.innerHTML;
+  };
+  poe(v.ex,r||(v.ex?ultimo(v.ex):null));
+  varia.onchange=()=>{
+    if(varia.checked){for(let i=0;i<n;i++)if(!el['c'+i].value)el['c'+i].value=el.carga.value}
+    else el.carga.value=Array.from({length:n},(_,i)=>el['c'+i].value.trim()).reduce((m,x)=>!m||(numero(x)??-1)>(numero(m)??-1)?x:m,'');
+    modo()};
+  /* outro exercício no campo do nome traz o último treino dele, se nada foi digitado nos números */
+  let mexeu=!!r,de=v.ex;
+  fr.addEventListener('input',e=>{
+    if(e.target===varia||/^(carga|rir|[cs]\d+)$/.test(e.target.name)){mexeu=true;return}
+    if(e.target!==el.ex||mexeu)return;
+    const nome=el.ex.value.trim();if(nome!==de){de=nome;poe(nome,ultimo(nome))}});
+  /* tocar num número preenchido seleciona tudo, para digitar por cima */
+  fr.addEventListener('focusin',e=>{const x=e.target;if(/^(carga|rir|[cs]\d+)$/.test(x.name))setTimeout(()=>{if(document.activeElement===x)x.setSelectionRange(0,x.value.length)},0)});
+  if(ex){const h=$('#dt');h.tabIndex=-1;h.focus();$('#dlg').scrollTop=0}
 }
 const ESFORCO=['','1 – muito leve','2 – leve','3 – leve','4 – moderado','5 – moderado','6 – puxado','7 – forte','8 – muito forte','9 – quase máximo','10 – máximo'];
 function editaCorrida(id){
@@ -774,7 +850,7 @@ function passaDesc(){
 }
 function ligaDesc(d){desc=d;clearInterval(descT);descT=setInterval(passaDesc,250);guardaDesc();passaDesc();telaAcesa()}
 function paraDesc(){desc=null;clearInterval(descT);navigator.vibrate?.(0);guardaDesc();pintaDesc();telaAcesa()}
-function iniciaDesc(id){const e=S.exercicios.find(x=>x.id===id),s=e&&segDescanso(e.descanso);if(s)ligaDesc({nome:e.nome,fim:Date.now()+s*1000,apaga:false})}
+function iniciaDesc(id){const e=S.exercicios.find(x=>x.id===id),s=e&&segDescanso(e.descanso);if(s)ligaDesc({nome:nomeHoje(e),fim:Date.now()+s*1000,apaga:false})}
 function retomaDesc(){
   let d=null;try{d=JSON.parse(localStorage.getItem(KD))}catch(e){}
   if(d&&typeof d.nome==='string'&&d.fim>Date.now()&&d.fim<Date.now()+72e5)ligaDesc({nome:d.nome,fim:d.fim,apaga:false});
@@ -852,8 +928,8 @@ async function excel(){
   add('Ficha semanal',[[S.titulo],[S.subtitulo],[],['Dia','Sessão','Exercício','Séries válidas','Repetições','Descanso','Intensidade alvo','Orientação técnica'],...DIAS.flatMap(doDia).map(e=>[e.dia,S.dias[e.dia].sessao,e.nome,num(e.series),e.reps,e.descanso,e.intensidade,e.dica])],[11,34,38,14,12,13,16,58]);
   add('Agenda e corrida',[['Dia','Musculação','Corrida','Observação'],...DIAS.map(d=>[d,S.dias[d].sessao||'—',S.dias[d].corrida||'—',S.dias[d].obs])],[11,36,30,90]);
   add('Progressão e orientações',[['Tema','Orientação'],...S.guia.map(g=>[g.tema,g.texto])],[28,120]);
-  const n=Math.max(3,...S.registros.map(r=>r.reps.length));
-  add('Registro de cargas',[['Data','Dia','Exercício','Carga',...Array.from({length:n},(_,i)=>`Série ${i+1} reps`),'RIR final','Observações'],...ordenados().reverse().map(r=>[dataBR(r.data),r.dia,r.ex,num(r.carga),...Array.from({length:n},(_,i)=>num(r.reps[i])),num(r.rir),r.obs])],[12,11,38,10,...Array(n).fill(12),10,40]);
+  const n=Math.max(3,...S.registros.map(r=>r.reps.length)),vc=S.registros.some(r=>r.cargas);
+  add('Registro de cargas',[['Data','Dia','Exercício','Carga',...Array.from({length:n},(_,i)=>`Série ${i+1} reps`),'RIR final','Observações',...(vc?['Carga por série']:[])],...ordenados().reverse().map(r=>[dataBR(r.data),r.dia,r.ex,num(r.carga),...Array.from({length:n},(_,i)=>num(r.reps[i])),num(r.rir),r.obs,...(vc?[r.cargas?r.cargas.map(x=>x||'–').join(' / '):'']:[])])],[12,11,38,10,...Array(n).fill(12),10,40,20]);
   add('Corridas',[['Data','Dia','Distância (km)','Tempo','Pace (min/km)','Esforço','Observações'],...corridasOrd().reverse().map(c=>{const p=paceDe(km(c),seg(c));return [dataBR(c.data),diaDe(c.data),km(c),relogio(seg(c)),p?relogio(p):'',c.esforco||'',c.obs||'']})],[12,11,15,10,14,9,40]);
   if(S.atividades.length)add('Outras atividades (Garmin)',[['Data','Dia','Tipo','Título','Distância (km)','Tempo','FC média','Esforço','Observações'],...corridasOrd(S.atividades).reverse().map(c=>[dataBR(c.data),diaDe(c.data),esporteDe(c),c.titulo||'',km(c)||'',relogio(seg(c)),c.fcMedia||'',c.esforco||'',c.obs||''])],[12,11,24,30,15,10,10,9,40]);
   if(S.forcas.length)add('Sessões de força (Garmin)',[['Data','Dia','Título','Tempo','FC média','Esforço','Observações'],...corridasOrd(S.forcas).reverse().map(c=>[dataBR(c.data),diaDe(c.data),c.titulo||'',relogio(seg(c)),c.fcMedia||'',c.esforco||'',c.obs||''])],[12,11,30,10,10,9,40]);
@@ -864,7 +940,7 @@ const acoes={
   entrar,sair,recarrega:()=>location.reload(),med:v=>{evoM=v;render();$(`.seg [data-v="${v}"]`).focus({preventScroll:true})},
   tab:v=>{aba=v;render();scrollTo(0,0)},dia:v=>{dia=v;verFalta=false;render();$(`.week [data-v="${v}"]`).focus({preventScroll:true})},
   falta:()=>{verFalta=!verFalta;render();$('[data-a=falta]').focus({preventScroll:true})},
-  edia:editaDia,cop:copiaDia,rem:v=>muda(tira('exercicios',v),'Exercício removido',1),limpa:limpaDia,eex:editaEx,ereg:v=>editaReg(v),ecor:v=>editaCorrida(v),efor:v=>editaGarmin('forcas',v),eati:v=>editaGarmin('atividades',v),evot:v=>{evoT=v;render();$(`.seg [data-v="${v}"]`).focus({preventScroll:true})},reg:v=>editaReg(null,S.exercicios.find(e=>e.id===v)),egui:editaGuia,gsync:sincGarmin,menu,
+  edia:editaDia,cop:copiaDia,rem:v=>muda(tira('exercicios',v),'Exercício removido',1),limpa:limpaDia,eex:editaEx,ereg:v=>editaReg(v),ecor:v=>editaCorrida(v),efor:v=>editaGarmin('forcas',v),eati:v=>editaGarmin('atividades',v),evot:v=>{evoT=v;render();$(`.seg [data-v="${v}"]`).focus({preventScroll:true})},reg:v=>{const e=S.exercicios.find(x=>x.id===v);editaReg(null,{...e,nome:nomeHoje(e)})},troca:editaTroca,egui:editaGuia,gsync:sincGarmin,menu,
   fecha:()=>$('#dlg').close(),
   xls:()=>{$('#dlg').close();excel()},
   bkp:()=>{$('#dlg').close();baixa(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),`backup-treino-${hoje()}.json`)},
