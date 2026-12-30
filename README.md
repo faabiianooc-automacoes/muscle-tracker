@@ -1,5 +1,13 @@
 # muscle-tracker
 
+## Aviso de semana leve
+
+- Um exercício está em queda quando o resultado cai em duas sessões seguidas, comparando carga e repetições série a série. Subir a carga, fazer menos séries ou parar mais longe da falha (RIR maior) não conta como queda.
+- Um exercício em queda: o cartão dele pede menos séries, por até 14 dias.
+- Dois ou mais em queda dentro de 7 dias: a aba Semana abre uma semana leve, que vale por mais 7 dias e suspende os avisos de aumento de carga.
+
+Testes: `node --test scripts/semana-leve.test.mjs`
+
 ## Sincronização com o Garmin
 
 O workflow [Sincronizar Garmin](.github/workflows/garmin.yml) roda a cada 3 horas e copia todas as atividades do Garmin Connect para o app. Na primeira vez, traz os últimos 12 meses.
