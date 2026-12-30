@@ -64,6 +64,9 @@ test('isolador nunca é prioritário e a escolha entre compostos é respeitada',
   /* dois prioritários depois de arrastar; e o segundo composto escolhido pela pessoa */
   assert.deepEqual(et([['Leg press','Prioritário'],['Agachamento','Prioritário']]),['Prioritário','Complementar']);
   assert.deepEqual(et([['Leg press','Complementar'],['Agachamento','Prioritário']]),['Complementar','Prioritário']);
+  /* preparação é escolha da pessoa: fica, vem primeiro e não disputa o prioritário */
+  assert.deepEqual(et([['Agachamento','Preparação'],['Levantamento terra romeno com halteres','Complementar'],['Mesa flexora','Isolador']]),['Preparação','Prioritário','Isolador']);
+  assert.equal(m.ordemEt({etapa:'Preparação'}),0);
   assert.deepEqual(et([['Supino reto com barra',''],['Crossover na polia','Finalização']]),['Prioritário','Finalização']);
 });
 test('o tipo de exercícios escritos à mão sai do nome',()=>{

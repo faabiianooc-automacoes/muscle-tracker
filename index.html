@@ -120,13 +120,13 @@ small{font-size:.84rem;font-weight:400;color:var(--mut)}.op small,.menu small{di
 .card.cardio{margin-top:16px;align-items:center;flex-wrap:wrap}.cardio>div{flex:1 1 170px}.cardio .feito{margin-top:4px}
 .volta{margin:12px 0 -8px -10px}
 .et{font-size:1rem;margin-top:22px}.et+.tip{margin-top:2px}.et~.list{margin:8px 0 0}
-.vz{display:none}.arr .vz{display:block}
+.vz,.list:empty{display:none}.arr .vz{display:block}
 /* mudar a ordem: a alça arrasta o cartão; enquanto isso os cartões encolhem para caber a lista toda na tela */
 .pega{flex:none;border-color:transparent;background:none;color:var(--mut);width:44px;padding:0;margin:0 -4px 0 -12px;display:grid;place-items:center;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .pega svg{width:20px;height:20px;fill:currentColor;pointer-events:none}.pega~h3{flex:1;min-width:0}
 .arr{overflow-anchor:none;user-select:none;-webkit-user-select:none}.arr *{cursor:grabbing!important}
-.arr .list>.card{padding:6px 16px}.arr .list>.card>:not(.log),.arr .list .log>.t,.arr [data-et]>.tip,.arr .prep{display:none}
-.arr [data-et]>.et{display:block;margin-top:14px}.arr [data-et]>.list{display:grid;min-height:44px;gap:6px}.arr .vz>.list{border:1px dashed var(--edge);border-radius:14px}
+.arr .list>.card{padding:6px 16px}.arr .list>.card>:not(.log),.arr .list .log>.t,.arr [data-et]>.tip{display:none}
+.arr [data-et]>.et{display:block;margin-top:14px}.arr [data-et]>.list{display:grid;min-height:44px;gap:6px}.arr .vz>.list,.arr .vp>.list{border:1px dashed var(--edge);border-radius:14px}
 .arr .list>.card.vai{position:fixed;z-index:3;margin:0;box-shadow:0 8px 24px #0005;border-color:var(--act)}
 .vaga{border:2px dashed var(--act);border-radius:14px;background:var(--soft)}
 .aviso{margin-top:22px}.aviso .act{margin-top:10px}
@@ -191,11 +191,14 @@ const KEY='ficha-treino-v1'; /* dados antigos, de antes da nuvem */
 const FIREBASE={apiKey:"AIzaSyAYg2DGamQnXD6-iYhND35XGDbnFYyMmwk",authDomain:"muscle-tracker-419cf.firebaseapp.com",projectId:"muscle-tracker-419cf",storageBucket:"muscle-tracker-419cf.firebasestorage.app",messagingSenderId:"193673947327",appId:"1:193673947327:web:6fa4eca9d6394674037e0a"};
 const SDK='https://www.gstatic.com/firebasejs/13.5.1/';
 /* ---------- metodologia por etapas ----------
-   A primeira etapa, a preparação, não é um exercício: são séries leves do primeiro da sessão. */
-const ETAPAS=[['Prioritário','Exercício prioritário','O que exige mais técnica ou energia. Carga desafiadora e técnica consistente.'],
+   A preparação costuma ser só séries leves do primeiro exercício, mas a pessoa pode pôr um exercício nela.
+   Preparação e finalização são sempre escolha da pessoa: o app não as sugere nem as desfaz. */
+const ETAPAS=[['Preparação','Preparação',''],
+  ['Prioritário','Exercício prioritário','O que exige mais técnica ou energia. Carga desafiadora e técnica consistente.'],
   ['Complementar','Complementares','Outros ângulos, padrões ou regiões, sem repetir o mesmo estímulo.'],
   ['Isolador','Isoladores','Um músculo de cada vez, com movimento estável e amplitude controlada.'],
   ['Finalização','Finalização opcional','Só com tempo e recuperação. Use técnicas intensificadoras com moderação.']];
+const LIVRES=['Preparação','Finalização'];
 const ordemEt=e=>{const i=ETAPAS.findIndex(x=>x[0]===e.etapa);return i<0?ETAPAS.length:i};
 const DIAS=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
 const $=s=>document.querySelector(s);
@@ -430,6 +433,7 @@ function vSemanaLeve(rec){
   return `<div class="card" style="margin-top:16px"><h3>Hora de uma semana leve</h3><p class="last">O desempenho caiu por duas sessões seguidas em ${exs.length>3?exs.length+' exercícios':esc(juntaNomes(exs))}. Até ${dataBR(ate).slice(0,5)}, ${l<t?`faça ${l} séries na semana em vez de ${t}`:'pegue mais leve'} e não aumente as cargas. Cada exercício mostra quanto fazer.</p></div>`;
 }
 function vProxima(e,u,rec){
+  if(e.etapa==='Preparação')return ''; /* aquecimento não tem carga a subir */
   if(rec.semana)return `<p class="prox sobe"><b>Semana leve.</b> ${vAlivio(e)}</p>`;
   if(rec.exs.has(e.nome))return `<p class="prox sobe"><b>Pegue mais leve neste exercício.</b> O desempenho caiu por duas sessões seguidas. ${vAlivio(e)}</p>`;
   const p=progressao(e,u);if(!p)return '';
@@ -521,8 +525,9 @@ function vFeito(sm){
 function porEtapa(ex,cartao){
   const lista=l=>`<ul class="list">${l.map(cartao).join('')}</ul>`;
   if(!ex.some(e=>ordemEt(e)<ETAPAS.length))return `<div data-et="">${lista(ex)}</div>`;
-  return `<div class="prep"><h3 class="et">Preparação</h3><p class="tip">Aquecimento geral breve e séries leves e progressivas de ${esc(nomeHoje(ex[0]))}. Não contam como séries válidas e não devem cansar o músculo.</p></div>`+
-    [...ETAPAS,['','Sem etapa','']].map(([k,t,d],i)=>{const l=ex.filter(e=>ordemEt(e)===i);return l.length||k?`<div data-et="${k}"${l.length?'':' class="vz"'}><h3 class="et">${t}</h3>${d?`<p class="tip">${d}</p>`:''}${lista(l)}</div>`:''}).join('');
+  const pri=ex.find(e=>e.etapa!=='Preparação'),leves=`Aquecimento geral breve e séries leves e progressivas${pri?` de ${esc(nomeHoje(pri))}`:''}. Não contam como séries válidas e não devem cansar o músculo.`;
+  return [...ETAPAS,['','Sem etapa','']].map(([k,t,d],i)=>{const l=ex.filter(e=>ordemEt(e)===i),prep=k==='Preparação',tx=!prep?d:l.length?'Use carga leve, sem cansar o músculo antes das séries válidas.':leves;
+    return l.length||k?`<div data-et="${k}"${l.length?'':` class="${prep?'vp':'vz'}"`}><h3 class="et">${t}</h3>${tx?`<p class="tip">${tx}</p>`:''}${lista(l)}</div>`:''}).join('');
 }
 /* quem treina sem treinador vê, no fim do dia, o lembrete de procurar um profissional */
 const vPersonal=()=>alvo||legado||!perfil||perfil.treinador||vinc.a.length?'':`<div class="card aviso"><h3>Monte seu treino com um personal</h3><p class="tip">${EDUCATIVO}</p><div class="act"><button data-a="convt">Convidar meu treinador</button></div></div>`;
@@ -1273,10 +1278,10 @@ function tipoDe(e){
   return (segDescanso(e.descanso)||0)>=90?'c':'i';
 }
 /* Etapa de cada exercício da sessão, na ordem de l. O prioritário é um composto: o que já estava marcado ou, se não, o primeiro.
-   Dia só de isoladores fica sem prioritário. A finalização é escolha da pessoa e não muda. */
+   Dia só de isoladores fica sem prioritário. Preparação e finalização não mudam. */
 function etapasDe(l){
-  const comp=l.filter(e=>e.etapa!=='Finalização'&&tipoDe(e)==='c'),pri=comp.find(e=>e.etapa==='Prioritário')||comp[0];
-  return l.map(e=>e.etapa==='Finalização'?e.etapa:e===pri?'Prioritário':tipoDe(e)==='i'?'Isolador':'Complementar');
+  const comp=l.filter(e=>!LIVRES.includes(e.etapa)&&tipoDe(e)==='c'),pri=comp.find(e=>e.etapa==='Prioritário')||comp[0];
+  return l.map(e=>LIVRES.includes(e.etapa)?e.etapa:e===pri?'Prioritário':tipoDe(e)==='i'?'Isolador':'Complementar');
 }
 const separaEtapas=l=>{const n=etapasDe(l);l.forEach((e,i)=>e.etapa=n[i])};
 /* estimativa: 8 min de preparação, 45 s por série, o descanso da ficha e 1 min para mudar de aparelho */
@@ -1481,7 +1486,7 @@ function alertas(){
   if(rec.semana)out.push([4,'Precisa de uma semana leve','queda em '+nomes(rec.semana.exs)]);
   else if(cai.length)out.push([3,'Desempenho em queda',nomes(cai)]);
   const par=parados(S.registros).filter(n=>na.has(n)&&!rec.exs.has(n));if(par.length&&!rec.semana)out.push([2,'Sem evoluir há 3 semanas ou mais',nomes(par)]);
-  const sobe=rec.semana?[]:[...new Set(S.exercicios.filter(e=>!rec.exs.has(e.nome)&&progressao(e,ultimo(e.nome))?.sobe).map(e=>e.nome))];if(sobe.length)out.push([1,'Pronto para subir a carga',nomes(sobe)]);
+  const sobe=rec.semana?[]:[...new Set(S.exercicios.filter(e=>e.etapa!=='Preparação'&&!rec.exs.has(e.nome)&&progressao(e,ultimo(e.nome))?.sobe).map(e=>e.nome))];if(sobe.length)out.push([1,'Pronto para subir a carga',nomes(sobe)]);
   const sm=semanaAtual(),feito=TIPOS.filter(([k])=>sm[k].plano.length).map(([k,n])=>`${n.toLowerCase()} ${sm[k].cobre.size} de ${sm[k].plano.length}`).join(', ');
   return {lista:out.sort((a,b)=>b[0]-a[0]),feito,ult};
 }
