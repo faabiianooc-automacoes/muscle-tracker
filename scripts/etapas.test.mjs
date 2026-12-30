@@ -15,7 +15,7 @@ ${pega('function segDescanso','\n}')}
 ${pega('const OBJETIVOS=','const avisoMonta')}
 ${pega('function moveEx','\n}')}
 }
-return {moveEx,fichaModelo,GRUPOS,exEtapa,separaEtapas,minutos,DIAS,ORDEM:ETAPAS.map(x=>x[0]),ordemEt}`)();
+return {moveEx,fichaModelo,GRUPOS,exEtapa,separaEtapas,etapasDe,tipoDe,minutos,DIAS,ORDEM:ETAPAS.map(x=>x[0]),ordemEt}`)();
 const min=t=>+/\d+/.exec(t)[0];
 
 test('toda sessão dos modelos tem um só prioritário e todo exercício tem etapa',()=>{
@@ -33,14 +33,14 @@ test('a semana da metodologia tem quatro sessões de 45 a 60 minutos',()=>{
   assert.equal(m.fichaModelo(4,'etapas',0).guia.some(g=>g.tema==='Corrida'),false);
 });
 test('RIR e descanso ficam nas faixas da metodologia',()=>{
-  for(const x of Object.values(m.GRUPOS).flat())for(const n of x.v){const e=m.exEtapa(n,''),r=e.intensidade.match(/\d/g).map(Number);
+  for(const x of Object.values(m.GRUPOS).flat())for(const n of x.t==='k'?[]:x.v){const e=m.exEtapa(n,''),r=e.intensidade.match(/\d/g).map(Number);
     assert.ok(Math.min(...r)>=1&&Math.max(...r)<=(x.t==='c'?3:2),n+' '+e.intensidade);
     if(x.t==='i')assert.ok(min(e.descanso)>=60&&min(e.reps)>=8,n)}
 });
 test('separar em etapas respeita a ordem e reconhece exercício desconhecido pelo descanso',()=>{
   const l=[{nome:'Elevação lateral com halteres',descanso:'60 s'},{nome:'Meu supino',descanso:'2 min'},{nome:'Outra remada',descanso:'90 s'},{nome:'Rosca X',descanso:'60 s'}];
   m.separaEtapas(l);assert.deepEqual(l.map(e=>e.etapa),['Isolador','Prioritário','Complementar','Isolador']);
-  const so=[{nome:'Rosca X',descanso:'60 s'}];m.separaEtapas(so);assert.equal(so[0].etapa,'Prioritário');
+const so=[{nome:'Rosca X',descanso:'60 s'}];m.separaEtapas(so);assert.equal(so[0].etapa,'Isolador');
   assert.equal(m.ordemEt({}),m.ORDEM.length);
 });
 test('mudar a ordem troca a posição e a etapa, e não mexe nos outros dias',()=>{
@@ -53,4 +53,23 @@ test('mudar a ordem troca a posição e a etapa, e não mexe nos outros dias',()
   assert.deepEqual(m.moveEx(l,'c','Isolador','b').find(e=>e.id==='z'),l[1]);assert.equal(l[0].etapa,'Prioritário');
   const sem=[{id:'1',dia:'Segunda'},{id:'2',dia:'Segunda'}],n=m.moveEx(sem,'2','','1');
   assert.deepEqual(n,[{id:'2',dia:'Segunda'},{id:'1',dia:'Segunda'}]);
+});
+test('isolador nunca é prioritário e a escolha entre compostos é respeitada',()=>{
+  const et=l=>m.etapasDe(l.map(([nome,etapa='',descanso='60 s'])=>({nome,etapa,descanso})));
+  /* tríceps + peito, com o tríceps marcado como prioritário e um exercício escrito à mão */
+  assert.deepEqual(et([['Tríceps na corda','Prioritário'],['Supino inclinado com halteres','Complementar'],['Supino reto na máquina ou com barra','Complementar'],['Crossover na polia','Isolador'],['Tricipes Testa na Polia Unilateral','Isolador','90']]),
+    ['Isolador','Prioritário','Complementar','Isolador','Isolador']);
+  /* só isoladores */
+  assert.deepEqual(et([['Rosca direta','Prioritário'],['Rosca martelo','Isolador'],['Encolhimento com halteres','Isolador']]),['Isolador','Isolador','Isolador']);
+  /* dois prioritários depois de arrastar; e o segundo composto escolhido pela pessoa */
+  assert.deepEqual(et([['Leg press','Prioritário'],['Agachamento','Prioritário']]),['Prioritário','Complementar']);
+  assert.deepEqual(et([['Leg press','Complementar'],['Agachamento','Prioritário']]),['Complementar','Prioritário']);
+  assert.deepEqual(et([['Supino reto com barra',''],['Crossover na polia','Finalização']]),['Prioritário','Finalização']);
+});
+test('o tipo de exercícios escritos à mão sai do nome',()=>{
+  const t=nome=>m.tipoDe({nome,descanso:''});
+  for(const n of ['Supino fechado para tríceps','Remada curvada','Puxada na frente','Barra fixa','Stiff','Levantamento terra','Elevação pélvica','Mergulho nas paralelas','Flexão de braço'])assert.equal(t(n),'c',n);
+  for(const n of ['Tríceps francês','Rosca concentrada','Bíceps na polia','Voador','Elevação frontal','Cadeira abdutora','Abdominal','Pullover na polia'])assert.equal(t(n),'i',n);
+  assert.equal(t("Farmer's walk"),'k');assert.equal(m.exEtapa("Farmer's walk",'').reps,'');
+  assert.equal(m.tipoDe({nome:'Exercício novo',descanso:'2 min'}),'c');
 });
