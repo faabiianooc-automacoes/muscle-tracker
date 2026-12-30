@@ -292,7 +292,67 @@ function progressao(e,u){
   if(rirMin!=null&&rir!=null&&rir<rirMin)return {...p,motivo:'rir'};
   return {...p,sobe:true};
 }
-function vProxima(e,u){
+/* ---------- semana leve ----------
+   Segue a orientação "Recuperação": desempenho em queda por duas sessões seguidas do mesmo exercício.
+   Tudo é calculado a partir dos registros, então corrigir ou apagar um registro corrige o aviso. */
+/* carga de cada série: r.cargas quando variam (posição vazia = não anotada), senão a carga única do registro */
+const cargaDaSerie=(r,i)=>String((r.cargas?r.cargas[i]:r.carga)||'').trim().toLowerCase();
+const seriesDe=r=>r.reps.map((x,i)=>{const t=cargaDaSerie(r,i);return {reps:numero(x),kg:numero(t),t}}).filter(x=>x.reps>0);
+/* força estimada da série (Epley), a mesma conta do gráfico de desempenho */
+const forcaDe=x=>(x.kg||1)*(1+x.reps/30);
+/* Compara duas sessões nas séries que as duas têm: fazer menos séries não é queda. Subir a carga também não é,
+   mesmo com menos repetições, porque a progressão dupla recomeça no começo da faixa. Se o RIR final subiu,
+   as repetições que sobraram contam a favor. */
+function caiu(a,b){
+  const x=seriesDe(a),y=seriesDe(b),n=Math.min(x.length,y.length);if(!n)return false;
+  let va=0,vb=0,rb=0;
+  for(let i=0;i<n;i++){
+    if((x[i].kg==null||y[i].kg==null)?x[i].t!==y[i].t:y[i].kg>x[i].kg)return false;
+    va+=forcaDe(x[i]);vb+=forcaDe(y[i]);
+  }
+  const ra=/^\s*\d/.test(a.rir||'')?parseInt(a.rir):null,rr=/^\s*\d/.test(b.rir||'')?parseInt(b.rir):null;
+  if(ra!=null&&rr!=null&&rr>ra)rb=forcaDe({kg:y[n-1].kg,reps:y[n-1].reps+rr-ra})-forcaDe(y[n-1]);
+  return vb+rb<va-1e-9;
+}
+function maisLeve(a,b){
+  const x=seriesDe(a),y=seriesDe(b);
+  return y.length<x.length||y.some((s,i)=>x[i]&&s.kg!=null&&x[i].kg!=null&&s.kg<x[i].kg);
+}
+/* Percorre os registros em ordem de data. Dois ou mais exercícios em queda dentro de 7 dias abrem uma semana leve,
+   que vale até 7 dias depois; o que for feito nela não conta como queda. Um exercício só em queda pede alívio só nele.
+   Devolve {semana:{ate,exs}|null, exs:Set com os exercícios em queda}. */
+function recuperacao(regs,dia_=hoje()){
+  const dias=new Map(),est_=new Map();let sem=null;
+  regs.forEach(r=>{if(r.data>dia_||!seriesDe(r).length)return;
+    const m=dias.get(r.data)||new Map(),o=m.get(r.ex),t=x=>Math.max(...seriesDe(x).map(forcaDe));
+    if(!o||t(r)>=t(o))m.set(r.ex,r);dias.set(r.data,m)});
+  [...dias.keys()].sort().forEach(d=>{
+    const leve=sem&&d<=sem.ate;
+    dias.get(d).forEach((r,ex)=>{const e=est_.get(ex);let n=0;
+      /* depois de 3 semanas parado a queda é esperada; e a sessão aliviada logo após o aviso não é outra queda */
+      if(e&&!leve&&d<=somaDias(e.r.data,21)&&!(e.n>=2&&maisLeve(e.r,r))&&caiu(e.r,r))n=e.n+1;
+      est_.set(ex,{r,n})});
+    if(leve)return;
+    const q=[...est_].filter(([,e])=>e.n>=2&&e.r.data>somaDias(d,-7)).map(x=>x[0]);
+    if(q.length>1){sem={ate:somaDias(d,7),exs:q};est_.forEach(e=>e.n=0)}
+  });
+  return {semana:sem&&dia_<=sem.ate?sem:null,exs:new Set([...est_].filter(([,e])=>e.n>=2&&dia_<=somaDias(e.r.data,14)).map(x=>x[0]))};
+}
+/* tira cerca de um quarto das séries, dentro dos 20 a 30% da orientação */
+const seriesLeves=n=>Math.max(1,Math.round(n*.75));
+function vAlivio(e){
+  const n=parseInt(e.series),l=seriesLeves(n);
+  return !(n>0)?'Faça menos séries que o normal e não aumente a carga.':l<n?`Faça ${conta_(l,'série','séries')} em vez de ${n} e não aumente a carga.`:`Mantenha ${n===1?'a série':`as ${n} séries`} com um pouco menos de carga.`;
+}
+const juntaNomes=l=>l.length<2?l.join(''):l.slice(0,-1).join(', ')+' e '+l[l.length-1];
+function vSemanaLeve(rec){
+  if(!rec.semana)return '';
+  const {ate,exs}=rec.semana,ns=S.exercicios.map(e=>parseInt(e.series)).filter(n=>n>0),t=ns.reduce((a,b)=>a+b,0),l=ns.reduce((a,n)=>a+seriesLeves(n),0);
+  return `<div class="card" style="margin-top:16px"><h3>Hora de uma semana leve</h3><p class="last">O desempenho caiu por duas sessões seguidas em ${exs.length>3?exs.length+' exercícios':esc(juntaNomes(exs))}. Até ${dataBR(ate).slice(0,5)}, ${l<t?`faça ${l} séries na semana em vez de ${t}`:'pegue mais leve'} e não aumente as cargas. Cada exercício mostra quanto fazer.</p></div>`;
+}
+function vProxima(e,u,rec){
+  if(rec.semana)return `<p class="prox sobe"><b>Semana leve.</b> ${vAlivio(e)}</p>`;
+  if(rec.exs.has(e.nome))return `<p class="prox sobe"><b>Pegue mais leve neste exercício.</b> O desempenho caiu por duas sessões seguidas. ${vAlivio(e)}</p>`;
   const p=progressao(e,u);if(!p)return '';
   const todas=p.series>1?`nas ${p.series} séries`:'na série';
   if(p.sobe)return `<p class="prox sobe"><b>Aumente a carga.</b> Você fez ${p.topo} repetições ou mais ${todas}. Use o menor aumento disponível e recomece perto de ${p.min}.${p.rirMin!=null&&p.rir==null?` Só aumente se terminou com RIR ${p.rirMin} ou mais, porque o RIR não foi anotado.`:''}</p>`;
@@ -378,15 +438,15 @@ function vFeito(sm){
   }).join('');
 }
 function vSemana(){
-  const D=S.dias[dia],ex=doDia(dia),tit=D.sessao||(ex.length?'Musculação':D.corrida||'Dia livre');
+  const D=S.dias[dia],ex=doDia(dia),tit=D.sessao||(ex.length?'Musculação':D.corrida||'Dia livre'),rec=recuperacao(S.registros);
   const sm=semanaAtual();
-  return `${vFaixa(sm)}${vResumo(sm)}
+  return `${vFaixa(sm)}${vSemanaLeve(rec)}${vResumo(sm)}
   <div class="top"><h2>${esc(tit)}</h2><button class="t" data-a="edia">Editar dia</button></div>
   <p class="note">${esc(D.obs)}</p>${vFeito(sm)}
   ${D.corrida?`<div class="card" style="margin-top:16px">${D.corrida!==tit?`<h3>${esc(D.corrida)}</h3>`:''}${S.corridas.length?(c=>`<p class="last"><b>Última corrida (${dataBR(c.data).slice(0,5)}):</b> ${esc(resumoC(c))}</p>`)(corridasOrd()[0]):'<p class="tip">Anote distância, tempo e esforço para acompanhar o pace.</p>'}<div class="act"><button class="p" data-a="ecor">Registrar corrida</button></div></div>`:''}
   ${ex.length?`<ul class="list">${ex.map(e=>{const u=ultimo(e.nome);return `<li class="card"><h3>${esc(e.nome)}</h3>
    <dl class="nums">${[['Séries',e.series],['Repetições',e.reps],['Descanso',e.descanso],['Intensidade',e.intensidade]].map(x=>`<div><dt>${x[0]}</dt><dd>${esc(x[1]||'–')}</dd></div>`).join('')}</dl>
-   <p class="tip">${esc(e.dica)}</p>${u?`<p class="last"><b>Último (${dataBR(u.data).slice(0,5)}):</b> ${esc(resumo(u)||'sem números')}</p>`:''}${vProxima(e,u)}
+   <p class="tip">${esc(e.dica)}</p>${u?`<p class="last"><b>Último (${dataBR(u.data).slice(0,5)}):</b> ${esc(resumo(u)||'sem números')}</p>`:''}${vProxima(e,u,rec)}
    <div class="act"><button class="p" data-a="reg" data-v="${esc(e.id)}">Registrar</button>${botaoDescanso(e)}<span><button class="t" data-a="eex" data-v="${esc(e.id)}" aria-label="Editar ${esc(e.nome)}">Editar</button><button class="t d" data-a="rem" data-v="${esc(e.id)}" aria-label="Remover ${esc(e.nome)}">Remover</button></span></div></li>`}).join('')}</ul>`:'<p class="empty">Monte o treino deste dia: copie o de outro dia e ajuste, ou adicione os exercícios um a um.</p>'}
   <div class="foot"><button class="p" data-a="eex">Adicionar exercício</button><button data-a="cop">Copiar de outro dia</button></div>${ex.length?`<div class="foot"><button class="t d" data-a="limpa">Limpar exercícios do dia</button></div>`:''}`;
 }
