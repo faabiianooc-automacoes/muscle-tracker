@@ -1,0 +1,15 @@
+name: Relatório do piloto
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  totais:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: node scripts/piloto.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

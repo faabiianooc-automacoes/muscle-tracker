@@ -1,5 +1,18 @@
 # muscle-tracker
 
+## Contas, alunos e treinadores
+
+- Qualquer pessoa entra com a conta Google, autoriza o uso dos dados e cria a ficha (modelo geral, em branco ou à espera do treinador).
+- Aluno e treinador se vinculam por um link de convite, criado por qualquer um dos dois, que vale 7 dias e uma vez. O treinador vê a ficha e os registros do aluno e muda só a ficha. Os dois podem desfazer o vínculo.
+- Quem garante o acesso é [firestore.rules](firestore.rules), não a tela. Testes: `cd testes-regras && npm ci && npm test` (precisa de Java 11 ou mais novo).
+- Enquanto as regras novas não estão publicadas, o app funciona como antes, só para a conta já autorizada.
+
+## Publicar
+
+O workflow [Publicar](.github/workflows/publicar.yml) testa as regras e as publica, e depois envia o app ao Firebase Hosting. Roda a cada mudança no app ou nas regras que chega ao `main`, ou à mão em Actions. Usa o segredo `FIREBASE_SERVICE_ACCOUNT`. As versões anteriores das regras ficam no Firebase, em Firestore, Regras, Histórico.
+
+O workflow [Relatório do piloto](.github/workflows/piloto.yml) roda à mão e mostra só totais: contas criadas, quantas fizeram a ficha, quantas registraram treino e quantas ainda registravam na 4ª semana.
+
 ## Aviso de semana leve
 
 - Um exercício está em queda quando o resultado cai em duas sessões seguidas, comparando carga e repetições série a série. Subir a carga, fazer menos séries ou parar mais longe da falha (RIR maior) não conta como queda.
@@ -20,7 +33,7 @@ Segredos do repositório, em Settings, Secrets and variables, Actions:
 | --- | --- |
 | `GARMIN_API_KEY` | Chave criada em [Garmin Connect, Personal API Key](https://connect.garmin.com/app/settings/personalApiToken). Ela vence no prazo escolhido na criação; quando vencer, crie outra e atualize o segredo. |
 | `FIREBASE_SERVICE_ACCOUNT` | Conteúdo inteiro do arquivo JSON gerado no Firebase, em Configurações do projeto, Contas de serviço, Gerar nova chave privada. |
-| `FIREBASE_UID` | Só é preciso se mais de uma conta usar o app. |
+| `FIREBASE_UID` | Opcional. Com mais de uma conta no app, a sincronização usa a que já sincronizava; preencha só para escolher outra. |
 
 - Para rodar na hora, ou buscar desde outra data: Actions, Sincronizar Garmin, Run workflow.
 - Pelo app: Registro, Sincronizar Garmin. Na primeira vez em cada aparelho, o app pede um token do GitHub restrito a este repositório, só com a permissão Actions (leitura e escrita). Ele fica no aparelho, não no código. Se perder o aparelho, apague o token em [Personal access tokens](https://github.com/settings/personal-access-tokens).

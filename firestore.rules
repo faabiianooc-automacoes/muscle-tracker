@@ -1,0 +1,93 @@
+rules_version = '2';
+/* Quem pode ler e gravar o quê. Publicado pelo workflow "Publicar" e testado em testes-regras/.
+   - Cada pessoa lê e grava só o que é dela.
+   - O treinador vinculado lê a ficha e os registros do aluno e pode mudar a ficha. Nunca os registros.
+   - O vínculo nasce de um convite aceito pela outra pessoa, e qualquer um dos dois pode desfazer. */
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function logado() { return request.auth != null; }
+    function dono(uid) { return logado() && request.auth.uid == uid; }
+    function caminho(c, id) { return /databases/$(database)/documents/$(c)/$(id); }
+    function treina(uid) { return logado() && exists(caminho('vinculos', request.auth.uid + '_' + uid)); }
+    function texto(v, max) { return v is string && v.size() <= max; }
+    function data(v) { return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
+
+    match /usuarios/{uid} {
+      allow get, delete: if dono(uid);
+      allow create, update: if dono(uid)
+        && request.resource.data.keys().hasOnly(['nome', 'treinador', 'consentimento', 'criado'])
+        && texto(request.resource.data.nome, 60) && request.resource.data.nome.size() > 0
+        && request.resource.data.treinador is bool
+        && request.resource.data.consentimento is map;
+
+      match /ficha/atual {
+        function fichaOk(d) {
+          return d.keys().hasOnly(['titulo', 'subtitulo', 'dias', 'exercicios', 'guia'])
+            && d.exercicios is list && d.exercicios.size() <= 300
+            && d.guia is list && d.guia.size() <= 200 && d.dias is map
+            && d.dias.keys().hasAll(['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo']);
+        }
+        allow get: if dono(uid) || treina(uid);
+        allow create, update: if (dono(uid) || treina(uid)) && fichaOk(request.resource.data);
+        allow delete: if dono(uid);
+      }
+      match /registros/{id} {
+        allow read: if dono(uid) || treina(uid);
+        allow create, update: if dono(uid) && id.matches('^[A-Za-z0-9_-]{1,100}$')
+          && request.resource.data.keys().size() <= 40
+          && data(request.resource.data.data) && request.resource.data.reps is list;
+        allow delete: if dono(uid);
+      }
+      /* fichas que o treinador guarda para reaproveitar */
+      match /modelos/{id} {
+        allow read, delete: if dono(uid);
+        allow create, update: if dono(uid) && request.resource.data.keys().hasOnly(['nome', 'criado', 'ficha'])
+          && texto(request.resource.data.nome, 80) && request.resource.data.ficha is map;
+      }
+      /* gravado só pela sincronização do Garmin; a pessoa lê e apaga junto com a conta */
+      match /sync/{id} {
+        allow read, delete: if dono(uid);
+      }
+    }
+
+    /* Convite: o código sorteado é a senha. Ninguém lista os convites dos outros. Vale 7 dias e uma vez só. */
+    match /convites/{codigo} {
+      allow get: if logado() && resource.data.expira > request.time;
+      allow list, delete: if logado() && resource.data.de == request.auth.uid;
+      allow delete: if logado() && (
+        vinculoNovo(resource.data.de + '_' + request.auth.uid, codigo) || vinculoNovo(request.auth.uid + '_' + resource.data.de, codigo));
+      function vinculoNovo(id, c) { return existsAfter(caminho('vinculos', id)) && getAfter(caminho('vinculos', id)).data.convite == c; }
+      allow create: if logado() && codigo.matches('^[A-Za-z0-9]{20}$')
+        && request.resource.data.keys().hasOnly(['de', 'nome', 'papel', 'expira'])
+        && request.resource.data.de == request.auth.uid
+        && texto(request.resource.data.nome, 60)
+        && request.resource.data.papel in ['aluno', 'treinador']
+        && request.resource.data.expira is timestamp
+        && request.resource.data.expira <= request.time + duration.value(8, 'd');
+    }
+
+    match /vinculos/{id} {
+      allow read, delete: if logado() && (resource.data.treinador == request.auth.uid || resource.data.aluno == request.auth.uid);
+      allow create: if logado() && aceita(request.resource.data);
+      /* Quem aceita grava o vínculo e apaga o convite no mesmo lote. */
+      function aceita(d) {
+        let c = get(caminho('convites', d.convite)).data;
+        return d.keys().hasOnly(['treinador', 'aluno', 'nomeTreinador', 'nomeAluno', 'convite', 'desde'])
+          && id == d.treinador + '_' + d.aluno && d.treinador != d.aluno
+          && texto(d.nomeTreinador, 60) && texto(d.nomeAluno, 60) && data(d.desde)
+          && c.expira > request.time && !existsAfter(caminho('convites', d.convite))
+          && (c.papel == 'treinador'
+            ? c.de == d.treinador && d.aluno == request.auth.uid && d.nomeTreinador == c.nome
+            : c.de == d.aluno && d.treinador == request.auth.uid && d.nomeAluno == c.nome);
+      }
+    }
+
+    /* Uso do piloto: só datas em que a pessoa abriu o app e registrou algo. Sem cargas nem dados de saúde. */
+    match /uso/{uid} {
+      allow get, delete: if dono(uid);
+      allow create, update: if dono(uid)
+        && request.resource.data.keys().hasOnly(['criado', 'ficha', 'papel', 'abriu', 'registrou'])
+        && request.resource.data.get('abriu', []).size() <= 1500 && request.resource.data.get('registrou', []).size() <= 1500;
+    }
+  }
+}

@@ -10,7 +10,7 @@ const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sáb
 const espera = ms => new Promise(ok => setTimeout(ok, ms));
 const menosDias = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') - n * 864e5).toISOString().slice(0, 10);
 
-async function chama(oQue, url, op = {}, pausa = espera) {
+export async function chama(oQue, url, op = {}, pausa = espera) {
   for (let i = 0; ; i++) {
     const r = await fetch(url, { ...op, signal: AbortSignal.timeout(30000) });
     if (r.ok) return r;
@@ -97,10 +97,10 @@ const tira = v => 'integerValue' in v ? +v.integerValue : 'doubleValue' in v ? v
 const campos = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, poe(v)]));
 const objeto = d => ({ ...Object.fromEntries(Object.entries(d.fields ?? {}).map(([k, v]) => [k, tira(v)])), id: d.name.split('/').pop() });
 
-export async function tokenGoogle(conta) {
+export async function tokenGoogle(conta, escopo = 'https://www.googleapis.com/auth/datastore') {
   const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url'), agora = Math.floor(Date.now() / 1000);
   const corpo = b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64({
-    iss: conta.client_email, scope: 'https://www.googleapis.com/auth/datastore',
+    iss: conta.client_email, scope: escopo,
     aud: 'https://oauth2.googleapis.com/token', iat: agora, exp: agora + 3600,
   });
   const jwt = corpo + '.' + createSign('RSA-SHA256').update(corpo).sign(conta.private_key, 'base64url');
@@ -114,9 +114,17 @@ export function banco(projeto, token, base = 'https://firestore.googleapis.com')
     { method: corpo ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: corpo && JSON.stringify(corpo) });
   return {
     async usuario() {
-      const { documents = [] } = await (await pede('(contas)', '/usuarios?showMissing=true&pageSize=2')).json();
-      if (documents.length !== 1) throw new Error(documents.length ? 'Há mais de uma conta no app. Informe a sua no segredo FIREBASE_UID.' : 'Nenhuma conta no app. Entre no app uma vez antes de sincronizar.');
-      return documents[0].name.split('/').pop();
+      const contas = [];
+      for (let pagina = ''; pagina !== undefined;) {
+        const { documents = [], nextPageToken } = await (await pede('(contas)', `/usuarios?showMissing=true&pageSize=300&mask.fieldPaths=criado${pagina && '&pageToken=' + encodeURIComponent(pagina)}`)).json();
+        contas.push(...documents.map(d => d.name.split('/').pop())); pagina = nextPageToken;
+      }
+      if (contas.length < 2) { if (contas.length) return contas[0]; throw new Error('Nenhuma conta no app. Entre no app uma vez antes de sincronizar.'); }
+      /* Com mais gente no app, vale a conta que já sincronizava. Só este script grava em sync/. */
+      const ja = [];
+      for (const uid of contas) if (await this.estado(uid)) ja.push(uid);
+      if (ja.length !== 1) throw new Error('Há mais de uma conta no app. Informe a sua no segredo FIREBASE_UID.');
+      return ja[0];
     },
     async estado(uid) {
       try { return objeto(await (await pede('(estado)', `/usuarios/${uid}/sync/garmin`)).json()); }

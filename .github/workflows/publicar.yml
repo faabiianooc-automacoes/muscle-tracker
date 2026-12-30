@@ -1,0 +1,37 @@
+name: Publicar
+on:
+  push:
+    branches: [main]
+    paths: [index.html, sw.js, manifest.webmanifest, 'icone-*.png', firestore.rules, scripts/publicar.mjs, .github/workflows/publicar.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+jobs:
+  testa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: node --test scripts/*.test.mjs
+      - run: npm ci && npm test
+        working-directory: testes-regras
+  # sem dependências instaladas aqui: é onde o segredo entra
+  publica:
+    needs: testa
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: node scripts/publicar.mjs regras
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - run: node scripts/publicar.mjs site
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

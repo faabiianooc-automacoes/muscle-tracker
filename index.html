@@ -79,6 +79,7 @@ h2{font-size:1.35rem;letter-spacing:-.01em}
 nav{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:6px 0 calc(6px + env(safe-area-inset-bottom));z-index:2}
 nav .w{display:grid;grid-template-columns:repeat(4,auto);gap:4px;padding-left:8px;padding-right:8px}
 nav button{padding:8px 4px;font-size:.88rem;border:0;color:var(--mut);background:none}
+nav .cinco{grid-template-columns:repeat(5,auto);gap:0;padding-left:2px;padding-right:2px}nav .cinco button{font-size:.8rem;padding:8px 2px}
 nav [aria-current]{background:var(--soft);color:var(--ink)}
 dialog{border:0;border-radius:16px;background:var(--card);color:var(--ink);width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 32px);padding:18px;overflow:auto}
 dialog::backdrop{background:#0009}
@@ -110,6 +111,15 @@ textarea{resize:vertical;min-height:96px}
 #desc.fim{background:var(--act);color:var(--on)}#desc.fim button{color:var(--ink)}
 body.descansa{padding-bottom:calc(144px + env(safe-area-inset-bottom))}
 body.descansa #toast{bottom:calc(134px + env(safe-area-inset-bottom))}
+.cad{max-width:520px;margin:24px auto;display:grid;gap:18px}.cad>label{font-weight:600;display:grid;gap:6px}.cad fieldset{border:0;margin:0;padding:0;display:grid;gap:8px;min-width:0}.cad legend{font-weight:600;padding:0 0 8px}
+.cad .op{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer}.cad .op input{width:22px;height:22px;min-height:0;flex:none;margin:1px 0 0;accent-color:var(--act)}
+small{font-size:.84rem;font-weight:400;color:var(--mut)}.op small,.menu small{display:block}
+.cad summary{cursor:pointer;color:var(--act);font-weight:600;padding:10px 0}.cad details ul,.priv ul{margin:0 0 14px;padding-left:20px;font-size:.92rem;display:grid;gap:8px}
+.menu+form{margin-top:14px}.menu .log>button:first-child{flex:1;white-space:normal}
+.alertas{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;font-size:.92rem}.alertas li{background:var(--soft);border-radius:10px;padding:8px 12px}.alertas .urg b{color:var(--bad)}.alertas+.tip,.last+.tip{margin-top:8px}
+.volta{margin:12px 0 -8px -10px}
+/* na ficha de um aluno, o treinador não registra treino */
+.vendo :is([data-a=reg],[data-a=ereg],[data-a=ecor],[data-a=efor],[data-a=eati],[data-a=troca],[data-a=desc],[data-a=gsync]){display:none}
 .login{max-width:400px;margin:12vh auto 0;text-align:center}
 .login p{color:var(--mut);margin:10px 0 22px}
 .login button{width:100%}
@@ -156,7 +166,7 @@ tr:last-child td{border-bottom:0}.larga{overflow-wrap:break-word}
 <header><div class="w"><div><h1 id="tt">Ficha de musculação</h1><p id="st"></p></div><button data-a="menu" id="op" hidden>Opções</button></div></header>
 <div id="alert" role="alert" hidden><div class="w"></div></div>
 <main class="w" id="m"><p class="empty">Abrindo…</p></main>
-<nav aria-label="Seções" hidden><div class="w"><button data-a="tab" data-v="semana">Semana</button><button data-a="tab" data-v="registro">Registro</button><button data-a="tab" data-v="evolucao">Evolução</button><button data-a="tab" data-v="guia">Orientações</button></div></nav>
+<nav aria-label="Seções" hidden><div class="w"><button data-a="tab" data-v="alunos" hidden>Alunos</button><button data-a="tab" data-v="semana">Semana</button><button data-a="tab" data-v="registro">Registro</button><button data-a="tab" data-v="evolucao">Evolução</button><button data-a="tab" data-v="guia">Orientações</button></div></nav>
 <div id="desc" role="region" aria-label="Descanso" hidden><div class="w"><b role="timer"></b><p aria-live="polite"></p><button data-a="dmais" aria-label="Mais 15 segundos">+15 s</button><button data-a="dfim">Parar</button></div></div>
 <dialog id="dlg" aria-labelledby="dt"></dialog>
 <div id="toast" role="status" hidden></div>
@@ -190,14 +200,16 @@ function aviso(t){const a=$('#alert');a.hidden=!t;a.firstElementChild.textConten
 
 /* ---------- nuvem ---------- */
 let A,F,auth,db,refFicha,colRegs,conta=null,pronto=false,migrou=false,adiado=false,sair_=[];
+/* perfil da conta, vínculos (t: meus alunos, a: meu treinador) e, no caso do treinador, o aluno aberto */
+let perfil=null,perfilOk=false,legado=false,contaOuve_=[],vinc={t:[],a:[]},alvo=null;
 let nuvem={ficha:null,regs:null},conf={},pend={};
 const est=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])):v);
 const fichaDe=o=>copia({titulo:o.titulo,subtitulo:o.subtitulo,dias:o.dias,exercicios:o.exercicios,guia:o.guia});
 /* cargas, corridas e, do Garmin, sessões de força e outras atividades dividem a coleção "registros" na nuvem; o campo tipo separa */
-function juntaNuvem(){
-  const t=Object.values(copia(nuvem.regs)).sort((a,b)=>a.id<b.id?-1:1);
+function juntaNuvem(n=nuvem){
+  const t=Object.values(copia(n.regs)).sort((a,b)=>a.id<b.id?-1:1);
   const so=k=>t.filter(r=>r.tipo===k&&/^\d{4}-\d\d-\d\d$/.test(r.data));
-  return {...copia(nuvem.ficha),registros:t.filter(r=>!['corrida','forca','atividade'].includes(r.tipo)),corridas:so('corrida'),forcas:so('forca'),atividades:so('atividade')};
+  return {...copia(n.ficha),registros:t.filter(r=>!['corrida','forca','atividade'].includes(r.tipo)),corridas:so('corrida'),forcas:so('forca'),atividades:so('atividade')};
 }
 const lancados=o=>[...o.registros,...(o.corridas||[]),...(o.forcas||[]),...(o.atividades||[])];
 function difere(a,b){
@@ -207,6 +219,7 @@ function difere(a,b){
 /* aplica já no aparelho e envia; sem internet, o Firestore guarda e envia depois */
 function envia(op){
   const p=[];
+  if(alvo)op={...op,poe:[],tira:[]}; /* o treinador só muda a ficha */
   if(op.ficha){nuvem.ficha=copia(op.ficha);p.push(b=>b.set(refFicha,op.ficha))}
   op.poe.forEach(r=>{nuvem.regs[r.id]=r;p.push(b=>b.set(F.doc(colRegs,r.id),r))});
   op.tira.forEach(i=>{delete nuvem.regs[i];p.push(b=>b.delete(F.doc(colRegs,i)))});
@@ -220,7 +233,7 @@ function tela(tit,txt,botao,erro){
   pronto=false;$('nav').hidden=$('#op').hidden=true;$('#tt').textContent='Ficha de musculação';$('#st').textContent='';
   $('#m').innerHTML=`<div class="login"><h2>${esc(tit)}</h2><p class="${erro?'err':''}" role="${erro?'alert':'status'}">${esc(txt)}</p>${botao||''}</div>`;
 }
-const telaLogin=erro=>tela('Entre para ver seu treino',erro||'O acesso é só para a conta autorizada.','<button class="p" data-a="entrar">Entrar com Google</button>',!!erro);
+const telaLogin=erro=>tela('Entre para ver seu treino',erro||guardado(KC)?'Você recebeu um convite. Entre com sua conta Google para responder.':'Use sua conta Google. Se for a primeira vez, sua conta é criada na hora.','<button class="p" data-a="entrar">Entrar com Google</button>',!!erro);
 async function abre(){
   try{
     const [a,b,c]=await Promise.all(['firebase-app.js','firebase-auth.js','firebase-firestore.js'].map(x=>import(SDK+x)));
@@ -241,9 +254,16 @@ async function entrar(){
 function conecta(u){
   if(conta)return;conta=u;
   tela('Carregando seu treino','Se demorar, verifique a internet.','<button data-a="sair">Sair</button>');
-  refFicha=F.doc(db,'usuarios',u.uid,'ficha','atual');colRegs=F.collection(db,'usuarios',u.uid,'registros');
+  abreDados(u.uid);escutaConta();
+}
+/* liga a ficha e os registros de uma conta: a própria ou, para o treinador, a do aluno aberto */
+function abreDados(id){
+  const u=conta;sair_.forEach(f=>f());nuvem={ficha:null,regs:null};conf={};pend={};
+  refFicha=F.doc(db,'usuarios',id,'ficha','atual');colRegs=F.collection(db,'usuarios',id,'registros');
   const falha=e=>{console.error(e);sair_.forEach(f=>f());const c=e.code||'erro';
-    tela('Sem acesso',c==='permission-denied'?`A conta ${u.email} não tem permissão. Se ela é a sua, confira se este e-mail está escrito igual nas Rules do Firestore e se elas foram publicadas.`:`O banco de dados respondeu com erro (${c}). Confira se o Firestore foi criado no projeto.`,'<button class="p" data-a="sair">Sair</button>',1)};
+    if(alvo){voltaAlunos();toast(c==='permission-denied'?'O vínculo com este aluno foi desfeito.':'Não foi possível abrir este aluno. Tente de novo.',null,6000);return}
+   
+    tela('Sem acesso',c==='permission-denied'?`A conta ${u.email} ainda não tem acesso ao app.`:`O banco de dados respondeu com erro (${c}). Confira se o Firestore foi criado no projeto.`,'<button class="p" data-a="sair">Sair</button>',1)};
   const op={includeMetadataChanges:true};
   sair_=[F.onSnapshot(refFicha,op,s=>{if(s.exists())nuvem.ficha=s.data();conf.f=conf.f||!s.metadata.fromCache;pend.f=s.metadata.hasPendingWrites;chegou()},falha),
     F.onSnapshot(colRegs,op,q=>{nuvem.regs=Object.fromEntries(q.docs.map(d=>[d.id,{...d.data(),id:d.id}]));conf.r=conf.r||!q.metadata.fromCache;pend.r=q.metadata.hasPendingWrites;chegou()},falha)];
@@ -251,17 +271,21 @@ function conecta(u){
 const situacao=()=>aviso((pend.f||pend.r)&&!navigator.onLine?'Sem internet. As alterações estão guardadas neste aparelho e serão enviadas quando a conexão voltar.':'');
 function chegou(){
   situacao();
-  if(conf.f&&conf.r&&!migrou){migrou=true;migra()}
+  if(!alvo){
+    if(perfilOk&&!legado&&!perfil){telaCadastro();return}
+    if(conf.f&&conf.r&&!migrou&&(legado||perfil)){migrou=true;migra()}
+  }else if(conf.f&&!nuvem.ficha){voltaAlunos();toast('Este aluno ainda não criou a ficha.');return}
   if(nuvem.ficha&&nuvem.regs)aplica();
 }
 function aplica(){
   if($('#dlg').open){adiado=true;return}
   adiado=false;const n=juntaNuvem(),mudou=est(n)!==est(S);S=n;
-  if(!pronto){pronto=true;$('nav').hidden=$('#op').hidden=false;render();retomaDesc()}else if(mudou)render();
+  if(!pronto){pronto=true;$('nav').hidden=$('#op').hidden=false;poeNav();if(aba==='alunos'&&!treinador())aba='semana';render();if(alvo)return;retomaDesc();marcaUso('abriu');setTimeout(abreConvite,0);if(aba==='alunos')carregaPainel()}else if(mudou&&aba!=='alunos')render();
 }
 /* primeira entrada: cria a ficha na nuvem e leva o que já estava salvo neste navegador */
 function migra(){
   let local=null;try{const o=JSON.parse(localStorage.getItem(KEY));if(valido(o))local=o}catch(e){}
+  if(!nuvem.ficha&&!local&&!legado){telaFicha();return}
   const op={ficha:null,poe:[],tira:[]};let escolher=false;
   if(!nuvem.ficha)op.ficha=fichaDe(local||PADRAO);
   else if(local)escolher=est(fichaDe(local))!==est(nuvem.ficha)&&est(fichaDe(local))!==est(fichaDe(PADRAO));
@@ -275,10 +299,10 @@ function migra(){
     $('#daqui').onclick=()=>{d.close();muda(()=>Object.assign(S,fichaDe(local)),'Ficha deste aparelho em uso',1)};d.showModal()},0);
 }
 async function sair(){
-  if((pend.f||pend.r)&&pronto){$('#dlg').close();toast('Há alterações ainda não enviadas. Conecte-se antes de sair.');return}
-  sair_.forEach(f=>f());
-  try{await A.signOut(auth);await F.terminate(db);await F.clearIndexedDbPersistence(db)}catch(e){console.warn(e)}
-  try{localStorage.removeItem(KEY+'-migrado');localStorage.removeItem(KG);localStorage.removeItem(KT);localStorage.removeItem(KD)}catch(e){}
+  if(!await Promise.race([F.waitForPendingWrites(db).then(()=>1,()=>1),pausa(3000)])){if($('#dlg').open)$('#dlg').close();toast('Há alterações ainda não enviadas. Conecte-se antes de sair.');return}
+  [...sair_,...contaOuve_].forEach(f=>f());
+  try{await A.signOut(auth)}catch(e){console.warn(e)}
+  await limpaAparelho();
   location.reload();
 }
 let tt;
@@ -290,7 +314,8 @@ function toast(t,desfaz,ms){
 }
 function muda(fn,msg,desfazer){
   const antes=copia(S);fn();const volta=desfazer?difere(S,antes):null;
-  envia(difere(antes,S));S=juntaNuvem();render();toast(msg,volta);
+  const op=difere(antes,S);envia(op);S=juntaNuvem();render();toast(msg,volta);
+  if(op.poe.length)marcaUso('registrou');
 }
 const doDia=d=>S.exercicios.filter(e=>e.dia===d);
 const ordenados=()=>S.registros.map((r,i)=>[r,i]).sort((a,b)=>b[0].data.localeCompare(a[0].data)||b[1]-a[1]).map(x=>x[0]);
@@ -303,7 +328,7 @@ const resumo=r=>[...(r.cargas?[paresDe(r).map(([c,x])=>`${c?comKg(c):'–'} × $
 /* troca de exercício só por hoje: fica neste aparelho, fora da ficha, e vence sozinha no dia seguinte */
 const KT=KEY+'-trocas';
 let trocas={d:'',t:{}};try{const o=JSON.parse(localStorage.getItem(KT));if(o&&o.t)trocas=o}catch(e){}
-const nomeHoje=e=>trocas.d===hoje()&&Object.hasOwn(trocas.t,e.id)?trocas.t[e.id]:e.nome;
+const nomeHoje=e=>!alvo&&trocas.d===hoje()&&Object.hasOwn(trocas.t,e.id)?trocas.t[e.id]:e.nome;
 function poeTroca(id,nome){
   if(trocas.d!==hoje())trocas={d:hoje(),t:{}};
   if(nome)trocas.t[id]=nome;else delete trocas.t[id];
@@ -407,9 +432,9 @@ const resumoA=c=>[(km(c)?br(km(c))+' km em ':'')+relogio(seg(c))+(km(c)?'':seg(c
 const resumoC=c=>[br(km(c))+' km em '+relogio(seg(c)),paceTx(paceDe(km(c),seg(c))),c.esforco&&'esforço '+c.esforco].filter(Boolean).join(', ');
 
 function render(){
-  $('#tt').textContent=S.titulo;$('#st').textContent=S.subtitulo;
+  $('#tt').textContent=alvo?alvo.nome:S.titulo;$('#st').textContent=alvo?S.titulo:S.subtitulo;
   document.querySelectorAll('nav button').forEach(b=>b.dataset.v===aba?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
-  $('#m').innerHTML={semana:vSemana,registro:vRegistro,guia:vGuia,evolucao:vEvolucao}[aba]();
+  $('#m').innerHTML=(alvo?'<div class="volta"><button class="t" data-a="voltaal">‹ Voltar aos alunos</button></div>':'')+{semana:vSemana,registro:vRegistro,guia:vGuia,evolucao:vEvolucao,alunos:vAlunos}[aba]();
   if(aba==='evolucao')ligaGrafico();
 }
 /* ---------- resumo da semana ----------
@@ -451,7 +476,7 @@ function vResumo(sm){
   if(!st&&!sm.outras.length)return '';
   const falta=TIPOS.flatMap(([k])=>sm[k].falta.map(i=>({k,i}))).sort((a,b)=>a.i-b.i),n=falta.length;
   const outras=[...sm.outras.reduce((m,c)=>m.set(esporteDe(c),(m.get(esporteDe(c))||0)+1),new Map())].map(([t,q])=>t+(q>1?` (${q})`:'')).join(', ');
-  return `<section class="card semana"><h3>Sua semana, ${curta(sm.datas[0])} a ${curta(sm.datas[6])}</h3>${st?`<dl class="stats dois">${st}</dl>`:''}${outras?`<p class="tip">Outras atividades: ${esc(outras)}</p>`:''}
+  return `<section class="card semana"><h3>${alvo?'Semana':'Sua semana'}, ${curta(sm.datas[0])} a ${curta(sm.datas[6])}</h3>${st?`<dl class="stats dois">${st}</dl>`:''}${outras?`<p class="tip">Outras atividades: ${esc(outras)}</p>`:''}
   ${n?`<button class="t" data-a="falta" aria-expanded="${verFalta}">${verFalta?'Esconder o que falta':n===1?'Ver o que falta (1)':`Ver o que falta (${n})`}</button>${verFalta?`<ul class="falta">${falta.map(({k,i})=>`<li><button data-a="dia" data-v="${DIAS[i]}">${marcaS(k)}<span>${esc(planoDe(DIAS[i],k))}<small>${DIAS[i]}, ${curta(sm.datas[i])}${i===h?', hoje':i<h?', ficou para trás':''}</small></span></button></li>`).join('')}</ul>`:''}`
    :sm.forca.plano.length+sm.corrida.plano.length?'<p class="tip"><b>Plano da semana completo.</b></p>':''}</section>`;
 }
@@ -499,7 +524,7 @@ function vRegistro(){
   const linhaF=c=>`<div class="card log" style="margin-bottom:8px"><div><h3>${esc(c.titulo||'Musculação')}</h3><p>${esc(resumoF(c))}</p><p class="tip">Sessão de força importada do Garmin</p>${c.obs?`<p class="tip">${esc(c.obs)}</p>`:''}</div><button class="t" data-a="efor" data-v="${esc(c.id)}" aria-label="Editar sessão de força de ${dataBR(c.data)}">Editar</button></div>`;
   const linhaA=c=>`<div class="card log" style="margin-bottom:8px"><div><h3>${esc(c.titulo||esporteDe(c))}</h3><p>${esc(resumoA(c))}</p><p class="tip">${esc(esporteDe(c))}, do Garmin</p>${c.obs?`<p class="tip">${esc(c.obs)}</p>`:''}</div><button class="t" data-a="eati" data-v="${esc(c.id)}" aria-label="Editar ${esc(esporteDe(c))} de ${dataBR(c.data)}">Editar</button></div>`;
   const linhaR=r=>`<div class="card log" style="margin-bottom:8px"><div><h3>${esc(r.ex)}</h3><p>${esc(resumo(r))}</p>${r.obs?`<p class="tip">${esc(r.obs)}</p>`:''}</div><button class="t" data-a="ereg" data-v="${esc(r.id)}" aria-label="Editar registro de ${esc(r.ex)}">Editar</button></div>`;
-  return `<div class="top" style="margin-top:20px"><h2>Registro</h2></div><div class="par" style="margin-bottom:14px"><button class="p" data-a="ereg">Nova carga</button><button class="p" data-a="ecor">Nova corrida</button><button data-a="gsync" ${gRodando?'disabled':''}>${gRodando?'Sincronizando…':'Sincronizar Garmin'}</button></div>`+
+  return `<div class="top" style="margin-top:20px"><h2>Registro</h2></div><div class="par" style="margin-bottom:14px"><button class="p" data-a="ereg">Nova carga</button><button class="p" data-a="ecor">Nova corrida</button>${legado||souDono()?`<button data-a="gsync" ${gRodando?'disabled':''}>${gRodando?'Sincronizando…':'Sincronizar Garmin'}</button>`:''}</div>`+
   (nomes.length||S.corridas.length||S.forcas.length||S.atividades.length?`<select id="fil" aria-label="Filtrar registros"><option value="">Tudo</option>${S.corridas.length?`<option value="${SO_CORRIDA}"${filtro===SO_CORRIDA?' selected':''}>Só corridas</option>`:''}${S.forcas.length?`<option value="${SO_FORCA}"${filtro===SO_FORCA?' selected':''}>Só sessões de força do Garmin</option>`:''}${[...new Set(S.atividades.map(esporteDe))].sort((a,b)=>a.localeCompare(b,'pt')).map(n=>`<option value="${esc(SO_ATIV+n)}"${filtro===SO_ATIV+n?' selected':''}>Só ${esc(n)}</option>`).join('')}${nomes.map(n=>`<option${n===filtro?' selected':''}>${esc(n)}</option>`).join('')}</select>`+
    itens.map(r=>{const h=r.data!==ult?`<p class="date">${diaDe(r.data)}, ${dataBR(r.data)}</p>`:'';ult=r.data;return h+(r.tipo==='corrida'?linhaC(r):r.tipo==='forca'?linhaF(r):r.tipo==='atividade'?linhaA(r):linhaR(r))}).join('')
   :'<p class="empty">Nada registrado ainda. Registre a carga de um exercício ou uma corrida.</p>');
@@ -757,7 +782,7 @@ function editaEx(id){
   const e=S.exercicios.find(x=>x.id===id),v=e||{dia,series:'',reps:'',descanso:'',intensidade:'',nome:'',dica:''};
   const viz=e?doDia(e.dia):[],i=viz.indexOf(e);
   /* os registros apontam para o exercício pelo nome: ao renomear, eles podem ir junto */
-  const de0=v.nome,regs=e?S.registros.filter(r=>r.ex===de0):[],iguais=e?S.exercicios.filter(x=>x!==e&&x.nome===de0):[];let leva;
+  const de0=v.nome,regs=e&&!alvo?S.registros.filter(r=>r.ex===de0):[],iguais=e?S.exercicios.filter(x=>x!==e&&x.nome===de0):[];let leva;
   const troca=j=>()=>muda(()=>{const a=S.exercicios.indexOf(e),b=S.exercicios.indexOf(viz[j]);[S.exercicios[a],S.exercicios[b]]=[S.exercicios[b],S.exercicios[a]]},'Ordem salva');
   form(e?'Editar exercício':'Novo exercício',[['nome','Exercício',v.nome,{req:1,list:1}],['dia','Dia',v.dia,{op:DIAS,c:'h'}],['series','Séries válidas',v.series,{c:'h',im:'numeric',ph:'3'}],['reps','Repetições',v.reps,{c:'h',ph:'8–12'}],['descanso','Descanso',v.descanso,{c:'h',ph:'60–90 s'}],['intensidade','Intensidade alvo',v.intensidade,{ph:'1–2 RIR'}],['dica','Orientação técnica',v.dica,{t:'area'}]],
    n=>{dia=n.dia;const q=e&&n.nome!==de0&&leva?.checked?regs.length:0;
@@ -765,6 +790,7 @@ function editaEx(id){
      regs.forEach(r=>r.ex=n.nome);iguais.forEach(x=>x.nome=n.nome);if(evoEx===de0)evoEx=n.nome;if(filtro===de0)filtro=n.nome},
      q?`Exercício salvo com ${q} ${q===1?'registro':'registros'} no novo nome`:'Exercício salvo',q)},
    e?[{l:'Subir',f:troca(i-1),off:i<1},{l:'Descer',f:troca(i+1),off:i>=viz.length-1},{l:'Excluir',c:'d',f:()=>muda(tira('exercicios',id),'Exercício excluído',1)}]:[]);
+  if(e&&alvo)$('#dlg h2').insertAdjacentHTML('afterend','<p class="note" style="margin-bottom:14px">Se mudar o nome, o histórico do aluno continua no nome antigo.</p>');
   if(regs.length){
     const nome=$('#dlg form').elements.nome,l=document.createElement('label'),n=regs.length;let junta=null;
     l.className='leva';l.hidden=true;l.innerHTML='<input type="checkbox"><span></span>';leva=l.firstChild;nome.closest('label').after(l);
@@ -976,6 +1002,287 @@ async function sincGarmin(){
   }
   muda_(false);toast(msg,null,6000);
 }
+/* ---------- conta: consentimento, primeira entrada e exclusão ----------
+   perfil fica em usuarios/{uid}. Enquanto as regras novas do Firestore não forem publicadas, a leitura dele é negada
+   e o app segue como antes, só com a ficha da própria conta (legado). */
+const CONSENTE=1; /* aumente ao mudar o que a pessoa autoriza: todos confirmam de novo */
+const KC=KEY+'-convite',KU=KEY+'-uso';
+const guardado=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const guarda_=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+const refPerfil=()=>F.doc(db,'usuarios',conta.uid);
+const treinador=()=>!legado&&!!perfil?.treinador;
+const souDono=()=>doGarmin()>0||!!lidoGit(); /* a sincronização do Garmin e a ficha original são só da conta que as tem */
+function escutaConta(){
+  const de=(campo,k)=>F.onSnapshot(F.query(F.collection(db,'vinculos'),F.where(campo,'==',conta.uid)),q=>{
+    vinc[k]=q.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>a.nomeAluno.localeCompare(b.nomeAluno,'pt'));
+    /* quem lê do servidor é negado na hora, mas a escuta já aberta pode demorar a cair */
+    if(alvo&&!q.metadata.fromCache&&!vinc.t.some(v=>v.id===alvo.id)){if($('#dlg').open)$('#dlg').close();voltaAlunos();toast('O vínculo com este aluno foi desfeito.',null,6000);return}
+    if(pronto&&aba==='alunos'&&!alvo){if(!$('#dlg').open)render();carregaPainel()}},e=>console.warn(e));
+  let ligou=false;
+  contaOuve_=[F.onSnapshot(refPerfil(),{includeMetadataChanges:true},s=>{
+    /* como na ficha, um perfil já lido não some por uma resposta atrasada do servidor */
+    if(s.exists())perfil=s.data().consentimento?.versao>=CONSENTE?s.data():null;perfilOk=perfilOk||!s.metadata.fromCache;
+    if(perfil&&!ligou){ligou=true;contaOuve_.push(de('treinador','t'),de('aluno','a'))}
+    chegou();if(pronto)poeNav();
+  },e=>{if(e.code==='permission-denied'){legado=perfilOk=true;chegou()}else console.warn(e)})];
+}
+/* Uso do piloto: só as datas em que a pessoa abriu o app e em que registrou algo. */
+function marcaUso(tipo){
+  if(legado||!perfil||alvo)return;
+  const m=conta.uid+hoje();if(guardado(KU+tipo)===m)return;guarda_(KU+tipo,m);
+  F.setDoc(F.doc(db,'uso',conta.uid),{criado:perfil.criado,papel:perfil.treinador?'treinador':'aluno',[tipo]:F.arrayUnion(hoje())},{merge:true}).catch(e=>console.warn(e));
+}
+const PRIVACIDADE=`<ul><li><b>O que é guardado:</b> seu nome, sua ficha, cargas, corridas, observações e, se houver, frequência cardíaca e outras atividades.</li>
+  <li><b>Para quê:</b> mostrar seu treino, sua evolução e os avisos de carga e de recuperação. Os dados não são vendidos nem usados em anúncios.</li>
+  <li><b>Quem vê:</b> você e, só se aceitar um vínculo, o seu treinador. Ele vê a ficha e os registros e pode mudar a ficha. O vínculo pode ser desfeito a qualquer momento.</li>
+  <li><b>Medida de uso:</b> as datas em que você abriu o app e registrou um treino, para saber se o app é útil.</li>
+  <li><b>Onde:</b> no Firebase, do Google. O responsável pelo app administra o banco de dados.</li>
+  <li><b>Seus direitos:</b> em Opções, Conta e privacidade, você baixa tudo ou exclui a conta e os dados. Outros pedidos: fale com quem convidou você para o app.</li></ul>`;
+function telaCadastro(){
+  if($('#cad'))return;
+  if($('#dlg').open)$('#dlg').close();
+  tela('','');$('#m').innerHTML=`<form class="cad" id="cad"><h2>Antes de começar</h2>
+  <label>Como quer ser chamado<input name="nome" required maxlength="60" autocomplete="name" value="${esc(conta.displayName||'')}"></label>
+  <fieldset><legend>Como você vai usar o app</legend>
+   <label class="op"><input type="radio" name="papel" value="aluno" required><span>Para o meu treino<small>Com ou sem treinador</small></span></label>
+   <label class="op"><input type="radio" name="papel" value="treinador"><span>Para acompanhar alunos<small>Você também pode registrar o seu treino</small></span></label></fieldset>
+  <fieldset><legend>Seus dados</legend>
+   <label class="op"><input type="checkbox" name="aceito" required><span>Autorizo o app a guardar e usar meus dados de treino e de saúde, como cargas, corridas e frequência cardíaca, para mostrar minha evolução e os avisos.</span></label>
+   <label class="op"><input type="checkbox" name="maior" required><span>Tenho 18 anos ou mais.</span></label>
+   <details><summary>Como seus dados são usados</summary>${PRIVACIDADE}</details></fieldset>
+  <button class="p">Continuar</button><button type="button" class="t" data-a="sair">Usar outra conta</button></form>`;
+  $('#cad').onsubmit=ev=>{ev.preventDefault();const v=new FormData(ev.target),nome=v.get('nome').trim();
+    if(!nome){ev.target.elements.nome.focus();return}
+    tela('Preparando sua conta','Só um instante.');
+    F.setDoc(refPerfil(),{nome,treinador:v.get('papel')==='treinador',consentimento:{versao:CONSENTE,em:hoje()},criado:hoje()})
+      .catch(e=>{console.error(e);tela('Não foi possível criar a conta','Verifique a internet e tente de novo.','<button class="p" data-a="recarrega">Tentar de novo</button>',1)})};
+}
+/* ---------- modelos de ficha ----------
+   Modelos gerais, montados por dias na semana e objetivo. c = exercício composto, i = isolador. */
+const OBJETIVOS={massa:['Ganhar massa',['3','8–12','90–120 s','2 RIR'],['3','10–15','60–90 s','1–2 RIR']],
+  forca:['Ganhar força',['4','4–6','150–180 s','2 RIR'],['3','8–12','90 s','1–2 RIR']],
+  corrida:['Apoiar a corrida',['3','6–10','120 s','2–3 RIR'],['2','10–15','60–90 s','2 RIR']]};
+const CORPO_A=['Corpo inteiro A',['c','Leg press'],['c','Supino reto na máquina ou com barra'],['c','Remada com apoio no peito'],['i','Mesa flexora'],['i','Elevação lateral com halteres'],['i','Panturrilha em pé ou sentado']];
+const CORPO_B=['Corpo inteiro B',['c','Agachamento'],['c','Puxada alta'],['c','Desenvolvimento na máquina'],['c','Levantamento terra romeno com halteres'],['i','Rosca direta'],['i','Tríceps na corda']];
+const DIVISOES={2:[['Terça',CORPO_A],['Sexta',CORPO_B]],
+  3:[['Segunda',CORPO_A],['Quarta',CORPO_B],['Sexta',['Corpo inteiro C',['c','Agachamento búlgaro com halteres'],['c','Supino inclinado com halteres'],['c','Remada baixa'],['i','Cadeira extensora'],['i','Crucifixo inverso na máquina'],['i','Panturrilha em pé ou sentado']]]],
+  4:[['Segunda',['Superiores A',['c','Supino reto na máquina ou com barra'],['c','Remada com apoio no peito'],['c','Desenvolvimento na máquina'],['i','Elevação lateral com halteres'],['i','Tríceps na corda']]],
+     ['Terça',['Inferiores A',['c','Leg press'],['c','Levantamento terra romeno com halteres'],['i','Cadeira extensora'],['i','Panturrilha em pé ou sentado']]],
+     ['Quinta',['Superiores B',['c','Puxada alta'],['c','Supino inclinado com halteres'],['c','Remada baixa'],['i','Crucifixo inverso na máquina'],['i','Rosca direta']]],
+     ['Sexta',['Inferiores B',['c','Agachamento'],['i','Mesa flexora'],['c','Agachamento búlgaro com halteres'],['i','Panturrilha em pé ou sentado']]]]};
+const GUIA_GERAL=['Aquecimento','RIR','Progressão dupla','Falha muscular','Recuperação','Segurança'];
+const fichaVazia=(titulo='Minha ficha',subtitulo='')=>({titulo,subtitulo,dias:Object.fromEntries(DIAS.map(d=>[d,{sessao:'',corrida:'',obs:''}])),exercicios:[],guia:copia(PADRAO.guia.filter(g=>GUIA_GERAL.includes(g.tema)))});
+function fichaModelo(dias,obj,corridas){
+  const [nome,c,i]=OBJETIVOS[obj],div=DIVISOES[dias],f=fichaVazia('Minha ficha',`Modelo geral: ${nome.toLowerCase()}, ${dias} dias de musculação${corridas?` e ${conta_(corridas,'corrida','corridas')}`:''}`);
+  div.forEach(([d,[sessao,...exs]])=>{f.dias[d].sessao=sessao;
+    exs.forEach(([t,n])=>{const [series,reps,descanso,intensidade]=t==='c'?c:i;f.exercicios.push({id:uid(),dia:d,nome:n,series,reps,descanso,intensidade,dica:''})})});
+  /* corrida nos dias livres; sem dia livre que sobre para descanso, a última divide o dia com membros superiores */
+  const livres=['Domingo','Quarta','Sábado','Quinta','Terça','Segunda'].filter(d=>!f.dias[d].sessao),onde=livres.slice(0,corridas);
+  if(corridas&&onde.length===livres.length)onde[onde.length-1]='Quinta';
+  onde.forEach((d,k)=>f.dias[d].corrida=k===0?'Corrida longa e leve':k===2?'Corrida de ritmo':'Corrida leve');
+  if(corridas)f.guia.push({id:uid(),tema:'Corrida',texto:'Mantenha a maioria das corridas em ritmo de conversa. Evite corrida intensa na véspera do treino de pernas e reduza o ritmo quando as pernas estiverem cansadas.'});
+  return f;
+}
+const camposModelo=()=>`<div class="f">
+  <label class="h">Dias de musculação<select name="dias">${[2,3,4].map(n=>`<option value="${n}"${n===3?' selected':''}>${n} por semana</option>`).join('')}</select></label>
+  <label class="h">Corridas<select name="corridas"><option value="0">Não corro</option>${[1,2,3].map(n=>`<option value="${n}">${n} por semana</option>`).join('')}</select></label>
+  <label>Objetivo<select name="obj">${Object.entries(OBJETIVOS).map(([k,o])=>`<option value="${k}">${o[0]}</option>`).join('')}</select></label></div>
+  <p class="tip" style="margin-top:12px">É um modelo geral, um ponto de partida para ajustar. Não substitui a orientação de um profissional de educação física. Com dor, lesão ou doença, procure orientação antes.</p>`;
+const leModelo=f=>fichaModelo(+f.get('dias'),f.get('obj'),+f.get('corridas'));
+function telaFicha(){
+  const conv=guardado(KC),n=esc(perfil.nome.split(' ')[0]);
+  tela('','');$('#m').innerHTML=`<form class="cad" id="cadf"><h2>${n}, vamos montar sua ficha</h2>
+  ${conv?'<p class="note">Você tem um convite para responder. Escolha como começar, e ele aparece em seguida.</p>':''}
+  ${camposModelo()}<button class="p">Criar minha ficha</button>
+  <div class="menu"><button type="button" data-f="treinador">Meu treinador vai montar<small>Começa vazia, à espera do treinador</small></button><button type="button" data-f="branco">Começar em branco<small>Você adiciona os exercícios</small></button></div></form>`;
+  const vai=(f,tipo)=>{tela('Criando sua ficha','Só um instante.');dia=diaDe(hoje());
+    F.setDoc(F.doc(db,'uso',conta.uid),{ficha:tipo},{merge:true}).catch(e=>console.warn(e));
+    envia({ficha:f,poe:[],tira:[]}).catch(()=>{});chegou()};
+  $('#cadf').onsubmit=ev=>{ev.preventDefault();vai(leModelo(new FormData(ev.target)),'modelo')};
+  $('#cadf').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>vai(fichaVazia(),b.dataset.f));
+}
+const colModelos=()=>F.collection(db,'usuarios',conta.uid,'modelos');
+const usaFicha=(f,msg)=>muda(()=>Object.assign(S,fichaDe(f),{exercicios:f.exercicios.map(e=>({...e,id:uid()}))}),msg,1);
+async function modelos(){
+  const d=$('#dlg');
+  d.innerHTML=`<h2 id="dt">Usar um modelo de ficha</h2><p class="note" style="margin-bottom:14px">A ficha atual${alvo?` de ${esc(alvo.nome)}`:''} é trocada. Os registros continuam.</p><div class="menu" id="mods"></div>
+  <form>${camposModelo()}<div class="foot"><button type="button" data-a="fecha">Cancelar</button><button class="p">Usar este modelo</button></div></form>`;
+  d.querySelector('form').onsubmit=ev=>{ev.preventDefault();const f=leModelo(new FormData(ev.target));d.close();usaFicha(f,'Modelo em uso')};
+  if(!d.open)d.showModal();
+  if(!treinador())return;
+  try{
+    const l=(await F.getDocs(colModelos())).docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>a.nome.localeCompare(b.nome,'pt')),cx=$('#mods');
+    if(!cx||!l.length)return;
+    cx.innerHTML='<p>Guardados por você</p>'+l.map((m,i)=>`<div class="log"><button data-m="${i}">${esc(m.nome)}<small>${conta_(m.ficha.exercicios.length,'exercício','exercícios')}</small></button><button class="t d" data-x="${i}" aria-label="Excluir o modelo ${esc(m.nome)}">Excluir</button></div>`).join('')+'<p>Ou monte a partir de um modelo geral</p>';
+    cx.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;
+      if(b.dataset.m){d.close();usaFicha(l[b.dataset.m].ficha,'Modelo em uso')}
+      else confirma('Excluir modelo',`O modelo “${l[b.dataset.x].nome}” será apagado. As fichas feitas com ele não mudam.`,'Excluir',()=>{F.deleteDoc(F.doc(colModelos(),l[b.dataset.x].id)).catch(erroNuvem);toast('Modelo excluído')})};
+  }catch(e){console.warn(e)}
+}
+const guardaModelo=()=>form('Guardar como modelo',[['nome','Nome do modelo',S.titulo.slice(0,80),{req:1}]],v=>{
+  F.setDoc(F.doc(colModelos(),uid()),{nome:v.nome.slice(0,80),criado:hoje(),ficha:fichaDe(S)}).catch(erroNuvem);toast('Modelo guardado. Use em Opções, na ficha de qualquer aluno.',null,5000)});
+const erroNuvem=e=>{console.error(e);toast('Não foi possível salvar ('+(e.code||'erro')+'). Tente de novo.',null,5000)};
+function confirma(tit,txt,btn,f,perigo=1){
+  const d=$('#dlg');
+  d.innerHTML=`<h2 id="dt">${esc(tit)}</h2><p>${esc(txt)}</p><div class="foot"><button data-a="fecha">Cancelar</button><button class="${perigo?'d':'p'}" id="sim">${esc(btn)}</button></div>`;
+  $('#sim').onclick=()=>{d.close();f()};if(!d.open)d.showModal();
+}
+function privacidade(){
+  const d=$('#dlg');
+  d.innerHTML=`<h2 id="dt">Conta e privacidade</h2><div class="priv">${PRIVACIDADE}</div><div class="menu">
+  <button data-a="enome">Mudar meu nome<small>${esc(perfil.nome)}</small></button><button data-a="bkp">Baixar meus dados</button>
+  <button class="d" data-a="exclui">Excluir minha conta</button><button data-a="fecha">Fechar</button></div>`;
+  if(!d.open)d.showModal();d.scrollTop=0;
+}
+const mudaNome=()=>form('Mudar meu nome',[['nome','Nome',perfil.nome,{req:1}]],v=>{F.updateDoc(refPerfil(),{nome:v.nome.slice(0,60)}).catch(erroNuvem);toast('Nome salvo. Vale para os próximos convites.')});
+function excluiConta(){
+  form('Excluir minha conta',[['ok','Digite EXCLUIR para confirmar','',{req:1}]],apagaTudo,[],'Excluir para sempre',v=>v.ok.toUpperCase()==='EXCLUIR'?null:['ok','Digite EXCLUIR']);
+  $('#dlg h2').insertAdjacentHTML('afterend','<p class="note" style="margin-bottom:14px">Sua ficha, seus registros e seus vínculos são apagados e não voltam. Se quiser guardar uma cópia, cancele e baixe seus dados antes. O Google vai pedir para você entrar de novo.</p>');
+}
+async function apagaTudo(){
+  try{await A.reauthenticateWithPopup(auth.currentUser,new A.GoogleAuthProvider())}
+  catch(e){toast(/popup-closed|cancelled-popup/.test(e.code)?'Exclusão cancelada':'Não foi possível confirmar sua conta. Nada foi apagado.',null,5000);return}
+  const eu=conta.uid;[...sair_,...contaOuve_].forEach(f=>f());
+  tela('Excluindo sua conta','Não feche o app.');
+  try{
+    const refs=[],pega=async q=>(await F.getDocsFromServer(q)).docs.forEach(d=>refs.push(d.ref)),c=(...p)=>F.collection(db,...p);
+    await Promise.all([pega(c('usuarios',eu,'registros')),pega(c('usuarios',eu,'modelos')),pega(c('usuarios',eu,'sync')),
+      pega(F.query(c('convites'),F.where('de','==',eu))),pega(F.query(c('vinculos'),F.where('treinador','==',eu))),pega(F.query(c('vinculos'),F.where('aluno','==',eu)))]);
+    refs.push(F.doc(db,'usuarios',eu,'ficha','atual'),F.doc(db,'uso',eu));
+    for(let i=0;i<refs.length;i+=400){const b=F.writeBatch(db);refs.slice(i,i+400).forEach(r=>b.delete(r));await b.commit()}
+    /* o perfil sai por último: se algo falhar antes, a pessoa entra de novo e repete */
+    await F.deleteDoc(F.doc(db,'usuarios',eu));
+    await A.deleteUser(auth.currentUser);
+  }catch(e){console.error(e);tela('A exclusão não terminou','Parte dos dados pode continuar guardada. Abra o app de novo e repita a exclusão.','<button class="p" data-a="recarrega">Abrir de novo</button>',1);return}
+  await limpaAparelho();
+  tela('Conta excluída','Seus dados foram apagados.','<button data-a="recarrega">Voltar ao início</button>');
+}
+async function limpaAparelho(){
+  try{await F.terminate(db);await F.clearIndexedDbPersistence(db)}catch(e){console.warn(e)}
+  [KEY+'-migrado',KG,KT,KD,KC,KU+'abriu',KU+'registrou'].forEach(k=>guarda_(k,null));
+}
+
+/* ---------- vínculo entre aluno e treinador ----------
+   Qualquer um dos dois cria o convite; o vínculo só existe depois que o outro aceita. O código vai depois do #,
+   que o navegador não envia ao servidor. Quem garante isso são as regras do Firestore, não esta tela. */
+let vendoConvite=false;
+(()=>{const m=/^#convite=([A-Za-z0-9]{20})$/.exec(location.hash);if(!m)return;guarda_(KC,m[1]);history.replaceState(null,'',location.pathname+location.search)})();
+const sorteia=()=>{const L='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';return [...crypto.getRandomValues(new Uint32Array(20))].map(n=>L[n%L.length]).join('')};
+async function convida(papel){
+  if(!navigator.onLine){toast('Sem internet. Tente de novo quando a conexão voltar.');return}
+  const cod=sorteia(),link=location.origin+location.pathname+'#convite='+cod,d=$('#dlg'),txt=papel==='treinador'?`${perfil.nome} quer acompanhar seu treino no app. Aceite aqui:`:`${perfil.nome} convidou você para acompanhar o treino no app. Aceite aqui:`;
+  try{await F.setDoc(F.doc(db,'convites',cod),{de:conta.uid,nome:perfil.nome,papel,expira:F.Timestamp.fromMillis(Date.now()+7*864e5)})}catch(e){erroNuvem(e);return}
+  d.innerHTML=`<h2 id="dt">Convidar ${papel==='treinador'?'aluno':'treinador'}</h2><p class="note" style="margin-bottom:12px">Envie este link. Ele vale por 7 dias e para uma pessoa só. Quem recebe entra com a conta Google e aceita.</p>
+  <input id="lnk" readonly aria-label="Link do convite" value="${esc(link)}"><div class="foot"><button data-a="fecha">Fechar</button><button id="cop">Copiar link</button>${navigator.share?'<button class="p" id="env">Enviar</button>':''}</div>`;
+  $('#lnk').onfocus=ev=>ev.target.select();
+  $('#cop').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('Link copiado')}catch(e){$('#lnk').focus();toast('Copie o link selecionado')}};
+  if(navigator.share)$('#env').onclick=()=>navigator.share({text:txt,url:link}).catch(()=>{});
+  if(!d.open)d.showModal();
+}
+const colaConvite=()=>form('Abrir convite recebido',[['l','Cole o link do convite','',{req:1}]],v=>{guarda_(KC,/([A-Za-z0-9]{20})\s*$/.exec(v.l)[1]);abreConvite()},[],'Abrir',v=>/(^|=)[A-Za-z0-9]{20}\s*$/.test(v.l)?null:['l','Este texto não parece um link de convite']);
+async function abreConvite(){
+  const cod=guardado(KC);if(!cod||vendoConvite||!perfil||alvo)return;
+  vendoConvite=true;let c;
+  try{c=(await F.getDocFromServer(F.doc(db,'convites',cod))).data()}
+  catch(e){vendoConvite=false;if(e.code==='unavailable')return;guarda_(KC,null);toast('Este convite venceu ou já foi usado. Peça outro.',null,6000);return}
+  vendoConvite=false;
+  if($('#dlg').open)return; /* aparece na próxima vez que o app abrir */
+  guarda_(KC,null);
+  if(c.de===conta.uid){toast('Este convite é seu. Envie o link para a outra pessoa.',null,5000);return}
+  const souAluno=c.papel==='treinador',d=$('#dlg');
+  if(souAluno&&vinc.a.length&&vinc.a[0].treinador!==c.de){toast(`Você já treina com ${vinc.a[0].nomeTreinador}. Desfaça esse vínculo e peça outro convite.`,null,7000);return}
+  if([...vinc.a.map(v=>v.treinador),...vinc.t.map(v=>v.aluno)].includes(c.de)&&(souAluno?vinc.a:vinc.t).some(v=>(souAluno?v.treinador:v.aluno)===c.de)){toast('Vocês já estão vinculados.');return}
+  d.innerHTML=`<h2 id="dt">${souAluno?`${esc(c.nome)} quer ser seu treinador`:`${esc(c.nome)} quer treinar com você`}</h2>
+  <p>${souAluno?'Se aceitar, essa pessoa vai ver sua ficha, suas cargas, corridas, outras atividades, frequência cardíaca e observações, e vai poder mudar sua ficha. Ela não muda os seus registros.':'Se aceitar, você vai ver a ficha e os registros dessa pessoa e vai poder mudar a ficha dela.'} ${souAluno?'Aceite só se conhece quem enviou. ':''}O vínculo pode ser desfeito a qualquer momento.</p>
+  <div class="foot"><button data-a="fecha">Recusar</button><button class="p" id="aceita">Aceitar</button></div>`;
+  $('#aceita').onclick=async()=>{d.close();
+    const [t,a]=souAluno?[c.de,conta.uid]:[conta.uid,c.de],b=F.writeBatch(db);
+    b.set(F.doc(db,'vinculos',t+'_'+a),{treinador:t,aluno:a,nomeTreinador:souAluno?c.nome:perfil.nome,nomeAluno:souAluno?perfil.nome:c.nome,convite:cod,desde:hoje()});
+    b.delete(F.doc(db,'convites',cod));if(!souAluno&&!perfil.treinador)b.update(refPerfil(),{treinador:true});
+    try{await b.commit()}catch(e){console.error(e);toast('Não foi possível aceitar. O convite pode ter vencido ou já ter sido usado.',null,6000);return}
+    toast(souAluno?`${c.nome} agora acompanha seu treino`:`${c.nome} entrou na sua lista de alunos`,null,5000);if(!souAluno){aba='alunos';render();carregaPainel()}};
+  d.showModal();
+}
+function vinculos(){
+  const d=$('#dlg'),meu=vinc.a[0];
+  d.innerHTML=`<h2 id="dt">Treinador e alunos</h2><div class="menu">
+  ${meu?`<p><b>Seu treinador: ${esc(meu.nomeTreinador)}.</b> Vê sua ficha e seus registros e pode mudar a ficha.</p><button class="d" data-a="desv" data-v="${esc(meu.id)}">Desfazer vínculo com ${esc(meu.nomeTreinador)}</button>`
+    :'<p>Você treina por conta própria. Se tiver um treinador, convide-o para acompanhar seu treino.</p><button data-a="convt">Convidar meu treinador</button>'}
+  <button data-a="cola">Abrir convite recebido</button>
+  ${treinador()?`<button data-a="conva">Convidar aluno</button>${vinc.t.length?'':'<button data-a="papel">Deixar de acompanhar alunos</button>'}`:'<button data-a="papel">Quero acompanhar alunos</button>'}
+  <button data-a="fecha">Fechar</button></div>`;
+  if(!d.open)d.showModal();
+}
+function trocaPapel(){
+  const t=!perfil.treinador;$('#dlg').close();if(!t&&aba==='alunos')aba='semana';
+  perfil={...perfil,treinador:t};if(t)aba='alunos';poeNav();render();
+  F.updateDoc(refPerfil(),{treinador:t}).catch(erroNuvem);toast(t?'Agora você pode convidar alunos':'Aba Alunos escondida');
+}
+function desvincula(id){
+  const v=[...vinc.t,...vinc.a].find(x=>x.id===id),meu=v.aluno===conta.uid,n=meu?v.nomeTreinador:v.nomeAluno;
+  confirma('Desfazer vínculo',meu?`${n} deixa de ver seus registros e de mudar sua ficha. A ficha atual continua com você.`:`Você deixa de ver a ficha e os registros de ${n}. A ficha atual continua com essa pessoa.`,'Desfazer vínculo',
+    async()=>{try{if(alvo)voltaAlunos();await F.deleteDoc(F.doc(db,'vinculos',id));delete painel[v.aluno];toast('Vínculo desfeito')}catch(e){erroNuvem(e)}});
+}
+
+/* ---------- área do treinador ----------
+   Abrir um aluno troca a conta de dados: as mesmas telas passam a mostrar a ficha e os registros dele. */
+let painel={};
+const com=(o,f)=>{const a=S;S=o;try{return f()}finally{S=a}};
+function abreAluno(uid_){
+  const v=vinc.t.find(x=>x.aluno===uid_);if(!v)return;
+  alvo={uid:uid_,nome:v.nomeAluno,id:v.id};aba='semana';dia=diaDe(hoje());filtro='';evoEx='';verFalta=false;
+  document.body.classList.add('vendo');tela('Abrindo '+v.nomeAluno,'Se demorar, verifique a internet.');abreDados(uid_);scrollTo(0,0);
+}
+function voltaAlunos(){
+  if(!alvo)return;alvo=null;aba='alunos';filtro='';evoEx='';dia=diaDe(hoje());
+  document.body.classList.remove('vendo');tela('Carregando','Só um instante.');abreDados(conta.uid);painel={};carregaPainel();
+}
+/* Sem evoluir: quatro treinos ou mais do exercício em pelo menos 3 semanas, e nenhum dos três últimos superou o anterior a eles. */
+function parados(regs,dia_=hoje()){
+  const m=new Map();
+  regs.forEach(r=>{if(r.data>dia_||r.data<somaDias(dia_,-42)||!seriesDe(r).length)return;
+    const d=m.get(r.ex)||new Map(),f=Math.max(...seriesDe(r).map(forcaDe));d.set(r.data,Math.max(f,d.get(r.data)||0));m.set(r.ex,d)});
+  return [...m].filter(([,d])=>{const l=[...d].sort((a,b)=>a[0]<b[0]?-1:1).slice(-4);
+    return l.length===4&&l[3][0]>=somaDias(dia_,-14)&&l[3][0]>=somaDias(l[0][0],21)&&Math.max(...l.slice(1).map(x=>x[1]))<=l[0][1]+1e-9}).map(x=>x[0]);
+}
+/* Lê S; use com com(dados do aluno, ...). Peso maior = mais urgente. */
+function alertas(){
+  const out=[],na=new Set(S.exercicios.map(e=>e.nome)),nomes=l=>l.length>3?`${l.length} exercícios`:juntaNomes(l);
+  const ult=lancados(S).reduce((m,r)=>r.data>m&&r.data<=hoje()?r.data:m,''),dias=ult?Math.round((Date.parse(hoje())-Date.parse(ult))/864e5):null;
+  if(!S.exercicios.length)out.push([5,'Ficha vazia','monte o treino']);
+  if(!ult)out.push([3,'Nenhum treino','nos últimos 60 dias']);else if(dias>=7)out.push([4,`Sem treinar há ${dias} dias`,'']);
+  const rec=recuperacao(S.registros),cai=[...rec.exs].filter(n=>na.has(n));
+  if(rec.semana)out.push([4,'Precisa de uma semana leve','queda em '+nomes(rec.semana.exs)]);
+  else if(cai.length)out.push([3,'Desempenho em queda',nomes(cai)]);
+  const par=parados(S.registros).filter(n=>na.has(n)&&!rec.exs.has(n));if(par.length&&!rec.semana)out.push([2,'Sem evoluir há 3 semanas ou mais',nomes(par)]);
+  const sobe=rec.semana?[]:[...new Set(S.exercicios.filter(e=>!rec.exs.has(e.nome)&&progressao(e,ultimo(e.nome))?.sobe).map(e=>e.nome))];if(sobe.length)out.push([1,'Pronto para subir a carga',nomes(sobe)]);
+  const sm=semanaAtual(),feito=TIPOS.filter(([k])=>sm[k].plano.length).map(([k,n])=>`${n.toLowerCase()} ${sm[k].cobre.size} de ${sm[k].plano.length}`).join(', ');
+  return {lista:out.sort((a,b)=>b[0]-a[0]),feito,ult};
+}
+async function carregaPainel(){
+  if(!treinador()||alvo)return;
+  await Promise.all(vinc.t.filter(v=>!(painel[v.aluno]&&Date.now()-painel[v.aluno].em<6e4)).map(async v=>{
+    painel[v.aluno]={...painel[v.aluno],em:Date.now()};
+    try{
+      const base=['usuarios',v.aluno],[f,r]=await Promise.all([F.getDoc(F.doc(db,...base,'ficha','atual')),F.getDocs(F.query(F.collection(db,...base,'registros'),F.where('data','>=',somaDias(hoje(),-60))))]);
+      const o=juntaNuvem({ficha:f.exists()?f.data():fichaVazia(),regs:Object.fromEntries(r.docs.map(d=>[d.id,{...d.data(),id:d.id}]))});
+      painel[v.aluno]={em:Date.now(),...com(o,alertas)};
+    }catch(e){console.warn(e);painel[v.aluno]={em:0,erro:1}}
+  }));
+  if(pronto&&aba==='alunos'&&!alvo&&!$('#dlg').open)render();
+}
+function vAlunos(){
+  const l=vinc.t.map(v=>({v,p:painel[v.aluno]})).sort((a,b)=>(b.p?.lista?.[0]?.[0]||0)-(a.p?.lista?.[0]?.[0]||0)||a.v.nomeAluno.localeCompare(b.v.nomeAluno,'pt'));
+  return `<div class="top" style="margin-top:20px"><h2>Alunos</h2><button class="p" data-a="conva">Convidar aluno</button></div>
+  ${l.length?`<ul class="list">${l.map(({v,p})=>`<li class="card"><div class="log"><h3>${esc(v.nomeAluno)}</h3><button data-a="aluno" data-v="${esc(v.aluno)}" aria-label="Abrir ${esc(v.nomeAluno)}">Abrir</button></div>
+   ${p?.erro?'<p class="tip">Não foi possível carregar. Abra a aba de novo para tentar.</p>':!p?.lista?'<p class="tip">Carregando…</p>':
+    `${p.lista.length?`<ul class="alertas">${p.lista.map(([n,t,d])=>`<li class="${n>2?'urg':''}"><b>${esc(t)}</b>${d?': '+esc(d):''}</li>`).join('')}</ul>`:'<p class="last">Tudo em dia.</p>'}
+    <p class="tip">${[p.feito&&'Nesta semana: '+esc(p.feito),p.ult&&'último registro em '+dataBR(p.ult).slice(0,5)].filter(Boolean).join('; ')}</p>`}</li>`).join('')}</ul>`
+  :'<p class="empty">Nenhum aluno ainda. Convide por um link: a pessoa entra com a conta Google, aceita, e a ficha e os registros dela aparecem aqui.</p>'}`;
+}
+function poeNav(){
+  const t=treinador();document.querySelector('nav [data-v=alunos]').hidden=!t;$('nav .w').classList.toggle('cinco',t);
+}
 function editaGuia(id){
   const g=S.guia.find(x=>x.id===id);
   form(g?'Editar orientação':'Nova orientação',[['tema','Tema',g?.tema,{req:1}],['texto','Orientação',g?.texto,{t:'area',req:1}]],
@@ -989,8 +1296,10 @@ function editaDia(){
 function menu(){
   const d=$('#dlg');
   d.innerHTML=`<h2 id="dt">Opções</h2><div class="menu">
-  <button data-a="xls">Baixar em Excel</button><button data-a="bkp">Baixar backup</button><button data-a="rest">Restaurar backup</button>
-  <button data-a="etit">Editar título</button><button class="d" data-a="orig">Voltar à ficha original</button>
+  ${!alvo&&!legado?'<button data-a="vinc">Treinador e alunos</button>':''}
+  <button data-a="xls">Baixar em Excel</button>${alvo?'':'<button data-a="bkp">Baixar backup</button><button data-a="rest">Restaurar backup</button>'}
+  <button data-a="etit">Editar título</button>${legado?'':'<button data-a="mods">Usar um modelo de ficha</button>'}${treinador()?'<button data-a="gmod">Guardar esta ficha como modelo</button>':''}${!alvo&&(legado||souDono())?'<button class="d" data-a="orig">Voltar à ficha original</button>':''}
+  ${alvo?`<button class="d" data-a="desv" data-v="${esc(alvo.id)}">Desfazer vínculo com ${esc(alvo.nome)}</button>`:legado?'':'<button data-a="priv">Conta e privacidade</button>'}
   <p>Conectado como ${esc(conta.email)}. Seus dados ficam na nuvem e aparecem em qualquer aparelho em que você entrar.</p><button data-a="sair">Sair da conta</button>
   <button data-a="fecha">Fechar</button></div>`;
   d.showModal();
@@ -1014,9 +1323,10 @@ async function excel(){
   baixa(new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`ficha-treino-${hoje()}.xlsx`);
 }
 const acoes={
+  vinc:vinculos,convt:()=>convida('aluno'),conva:()=>convida('treinador'),cola:colaConvite,papel:trocaPapel,desv:desvincula,aluno:abreAluno,voltaal:voltaAlunos,mods:modelos,gmod:guardaModelo,priv:privacidade,enome:mudaNome,exclui:excluiConta,
   desc:iniciaDesc,dmais:()=>{if(desc&&!desc.acabou){desc.fim+=15000;guardaDesc();pintaDesc()}},dfim:paraDesc,
   entrar,sair,recarrega:()=>location.reload(),med:v=>{evoM=v;render();$(`.seg [data-v="${v}"]`).focus({preventScroll:true})},
-  tab:v=>{aba=v;render();scrollTo(0,0)},dia:v=>{dia=v;verFalta=false;render();$(`.week [data-v="${v}"]`).focus({preventScroll:true})},
+  tab:v=>{if(alvo&&v==='alunos'){voltaAlunos();return}aba=v;render();scrollTo(0,0);if(v==='alunos')carregaPainel()},dia:v=>{dia=v;verFalta=false;render();$(`.week [data-v="${v}"]`).focus({preventScroll:true})},
   falta:()=>{verFalta=!verFalta;render();$('[data-a=falta]').focus({preventScroll:true})},
   edia:editaDia,cop:copiaDia,rem:v=>muda(tira('exercicios',v),'Exercício removido',1),limpa:limpaDia,eex:editaEx,ereg:v=>editaReg(v),ecor:v=>editaCorrida(v),efor:v=>editaGarmin('forcas',v),eati:v=>editaGarmin('atividades',v),evot:v=>{
     /* com "Todos" ligado, o primeiro toque isola o tipo; os seguintes somam ou tiram */
