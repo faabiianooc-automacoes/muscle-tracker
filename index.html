@@ -120,13 +120,13 @@ small{font-size:.84rem;font-weight:400;color:var(--mut)}.op small,.menu small{di
 .card.cardio{margin-top:16px;align-items:center;flex-wrap:wrap}.cardio>div{flex:1 1 170px}.cardio .feito{margin-top:4px}
 .volta{margin:12px 0 -8px -10px}
 .et{font-size:1rem;margin-top:22px}.et+.tip{margin-top:2px}.et~.list{margin:8px 0 0}
-.vz{display:none}.arr .vz{display:block}
+.vz,.list:empty{display:none}.arr .vz{display:block}
 /* mudar a ordem: a alça arrasta o cartão; enquanto isso os cartões encolhem para caber a lista toda na tela */
 .pega{flex:none;border-color:transparent;background:none;color:var(--mut);width:44px;padding:0;margin:0 -4px 0 -12px;display:grid;place-items:center;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .pega svg{width:20px;height:20px;fill:currentColor;pointer-events:none}.pega~h3{flex:1;min-width:0}
 .arr{overflow-anchor:none;user-select:none;-webkit-user-select:none}.arr *{cursor:grabbing!important}
-.arr .list>.card{padding:6px 16px}.arr .list>.card>:not(.log),.arr .list .log>.t,.arr [data-et]>.tip,.arr .prep{display:none}
-.arr [data-et]>.et{display:block;margin-top:14px}.arr [data-et]>.list{display:grid;min-height:44px;gap:6px}.arr .vz>.list{border:1px dashed var(--edge);border-radius:14px}
+.arr .list>.card{padding:6px 16px}.arr .list>.card>:not(.log),.arr .list .log>.t,.arr [data-et]>.tip{display:none}
+.arr [data-et]>.et{display:block;margin-top:14px}.arr [data-et]>.list{display:grid;min-height:44px;gap:6px}.arr .vz>.list,.arr .vp>.list{border:1px dashed var(--edge);border-radius:14px}
 .arr .list>.card.vai{position:fixed;z-index:3;margin:0;box-shadow:0 8px 24px #0005;border-color:var(--act)}
 .vaga{border:2px dashed var(--act);border-radius:14px;background:var(--soft)}
 .aviso{margin-top:22px}.aviso .act{margin-top:10px}
@@ -191,11 +191,14 @@ const KEY='ficha-treino-v1'; /* dados antigos, de antes da nuvem */
 const FIREBASE={apiKey:"AIzaSyAYg2DGamQnXD6-iYhND35XGDbnFYyMmwk",authDomain:"muscle-tracker-419cf.firebaseapp.com",projectId:"muscle-tracker-419cf",storageBucket:"muscle-tracker-419cf.firebasestorage.app",messagingSenderId:"193673947327",appId:"1:193673947327:web:6fa4eca9d6394674037e0a"};
 const SDK='https://www.gstatic.com/firebasejs/13.5.1/';
 /* ---------- metodologia por etapas ----------
-   A primeira etapa, a preparação, não é um exercício: são séries leves do primeiro da sessão. */
-const ETAPAS=[['Prioritário','Exercício prioritário','O que exige mais técnica ou energia. Carga desafiadora e técnica consistente.'],
+   A preparação costuma ser só séries leves do primeiro exercício, mas a pessoa pode pôr um exercício nela.
+   Preparação e finalização são sempre escolha da pessoa: o app não as sugere nem as desfaz. */
+const ETAPAS=[['Preparação','Preparação',''],
+  ['Prioritário','Exercício prioritário','O que exige mais técnica ou energia. Carga desafiadora e técnica consistente.'],
   ['Complementar','Complementares','Outros ângulos, padrões ou regiões, sem repetir o mesmo estímulo.'],
   ['Isolador','Isoladores','Um músculo de cada vez, com movimento estável e amplitude controlada.'],
   ['Finalização','Finalização opcional','Só com tempo e recuperação. Use técnicas intensificadoras com moderação.']];
+const LIVRES=['Preparação','Finalização'];
 const ordemEt=e=>{const i=ETAPAS.findIndex(x=>x[0]===e.etapa);return i<0?ETAPAS.length:i};
 const DIAS=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
 const $=s=>document.querySelector(s);
@@ -430,6 +433,7 @@ function vSemanaLeve(rec){
   return `<div class="card" style="margin-top:16px"><h3>Hora de uma semana leve</h3><p class="last">O desempenho caiu por duas sessões seguidas em ${exs.length>3?exs.length+' exercícios':esc(juntaNomes(exs))}. Até ${dataBR(ate).slice(0,5)}, ${l<t?`faça ${l} séries na semana em vez de ${t}`:'pegue mais leve'} e não aumente as cargas. Cada exercício mostra quanto fazer.</p></div>`;
 }
 function vProxima(e,u,rec){
+  if(e.etapa==='Preparação')return ''; /* aquecimento não tem carga a subir */
   if(rec.semana)return `<p class="prox sobe"><b>Semana leve.</b> ${vAlivio(e)}</p>`;
   if(rec.exs.has(e.nome))return `<p class="prox sobe"><b>Pegue mais leve neste exercício.</b> O desempenho caiu por duas sessões seguidas. ${vAlivio(e)}</p>`;
   const p=progressao(e,u);if(!p)return '';
@@ -521,8 +525,9 @@ function vFeito(sm){
 function porEtapa(ex,cartao){
   const lista=l=>`<ul class="list">${l.map(cartao).join('')}</ul>`;
   if(!ex.some(e=>ordemEt(e)<ETAPAS.length))return `<div data-et="">${lista(ex)}</div>`;
-  return `<div class="prep"><h3 class="et">Preparação</h3><p class="tip">Aquecimento geral breve e séries leves e progressivas de ${esc(nomeHoje(ex[0]))}. Não contam como séries válidas e não devem cansar o músculo.</p></div>`+
-    [...ETAPAS,['','Sem etapa','']].map(([k,t,d],i)=>{const l=ex.filter(e=>ordemEt(e)===i);return l.length||k?`<div data-et="${k}"${l.length?'':' class="vz"'}><h3 class="et">${t}</h3>${d?`<p class="tip">${d}</p>`:''}${lista(l)}</div>`:''}).join('');
+  const pri=ex.find(e=>e.etapa!=='Preparação'),leves=`Aquecimento geral breve e séries leves e progressivas${pri?` de ${esc(nomeHoje(pri))}`:''}. Não contam como séries válidas e não devem cansar o músculo.`;
+  return [...ETAPAS,['','Sem etapa','']].map(([k,t,d],i)=>{const l=ex.filter(e=>ordemEt(e)===i),prep=k==='Preparação',tx=!prep?d:l.length?'Use carga leve, sem cansar o músculo antes das séries válidas.':leves;
+    return l.length||k?`<div data-et="${k}"${l.length?'':` class="${prep?'vp':'vz'}"`}><h3 class="et">${t}</h3>${tx?`<p class="tip">${tx}</p>`:''}${lista(l)}</div>`:''}).join('');
 }
 /* quem treina sem treinador vê, no fim do dia, o lembrete de procurar um profissional */
 const vPersonal=()=>alvo||legado||!perfil||perfil.treinador||vinc.a.length?'':`<div class="card aviso"><h3>Monte seu treino com um personal</h3><p class="tip">${EDUCATIVO}</p><div class="act"><button data-a="convt">Convidar meu treinador</button></div></div>`;
@@ -545,7 +550,7 @@ function vSemana(){
    ${f?`<p class="feitoh"><b>✓ Feito hoje:</b> ${esc(resumo(u)||'sem números')}</p>`:`<dl class="nums">${[['Séries',e.series],['Repetições',e.reps],['Descanso',e.descanso],['Intensidade',e.intensidade]].map(x=>`<div><dt>${x[0]}</dt><dd>${esc(x[1]||'–')}</dd></div>`).join('')}</dl>
    ${dica?`<p class="tip">${esc(dica)}</p>`:''}${u?`<p class="last"><b>Último (${dataBR(u.data).slice(0,5)}):</b> ${esc(resumo(u)||'sem números')}</p>`:sub?'<p class="last">Ainda sem carga registrada neste exercício.</p>':''}`}${f&&rec.semana?'':vProxima({...e,nome},u,rec)}
    <div class="act">${f?`<button data-a="ereg" data-v="${esc(u.id)}" aria-label="Corrigir registro de ${esc(nome)}">Corrigir</button>`:`<button class="p" data-a="reg" data-v="${esc(e.id)}" aria-label="Registrar ${esc(nome)}">Registrar</button>${botaoDescanso({...e,nome})}`}<span><button class="t" data-a="eex" data-v="${esc(e.id)}" aria-label="Editar ${esc(e.nome)}">Editar</button><button class="t d" data-a="rem" data-v="${esc(e.id)}" aria-label="Remover ${esc(e.nome)}">Remover</button></span></div></li>`}):'<p class="empty">Monte o treino deste dia por etapas, copie o de outro dia ou adicione os exercícios um a um.</p>'}
-  <div class="foot"><button class="p" data-a="eex">Adicionar exercício</button><button data-a="monta">Montar por etapas</button><button data-a="cop">Copiar de outro dia</button></div>${ex.length?`<div class="foot">${ex.some(e=>!e.etapa)?'<button class="t" data-a="organiza">Separar em etapas</button>':''}<button class="t d" data-a="limpa">Limpar exercícios do dia</button></div>`:''}${vPersonal()}`;
+  <div class="foot"><button class="p" data-a="eex">Adicionar exercício</button><button data-a="monta">Montar por etapas</button><button data-a="cop">Copiar de outro dia</button></div>${ex.length?`<div class="foot">${ex.every(e=>!e.etapa)?'<button class="t" data-a="organiza">Separar em etapas</button>':(n=>n?`<button class="t" data-a="confet">Conferir etapas (${n})</button>`:'')(foraDeEtapa(ex).length)}<button class="t d" data-a="limpa">Limpar exercícios do dia</button></div>`:''}${vPersonal()}`;
 }
 const SO_CORRIDA='#corridas#',SO_FORCA='#forcas#',SO_ATIV='#ativ#';
 /* nomes em português dos tipos do Garmin; um tipo novo, fora da lista, aparece com o nome original */
@@ -951,20 +956,32 @@ function montaDia(){
     chips.forEach(b=>{b.hidden=b.dataset.g===p;if(b.hidden)b.setAttribute('aria-pressed','false')});
     [p,...outros()].forEach(g=>GRUPOS[g].forEach((x,i)=>{
       const livres=x.v.filter(n=>!usados.has(n));if(!livres.length)return;
-      const primeiro=g===p&&i===0,on=primeiro||!x.op,nome=livres.find(n=>!semana.has(n))||livres[0];usados.add(nome);
-      itens.push({on,v:x.v,e:exEtapa(nome,primeiro?'Prioritário':x.t==='c'?'Complementar':'Isolador')})}));
+      const on=g===p&&i===0||!x.op,nome=livres.find(n=>!semana.has(n))||livres[0];usados.add(nome);
+      itens.push({on,g,v:x.v,e:exEtapa(nome,'')})}));
     lista()};
+  /* as etapas dependem do que está marcado: sem o primeiro composto, o próximo vira o prioritário */
   const lista=()=>{
-    $('#prev').innerHTML=ETAPAS.map(([k,t])=>{const l=itens.filter(x=>x.e.etapa===k);return l.length?`<h3>${t}</h3><ul>${l.map(x=>{const i=itens.indexOf(x),ops=x.v.filter(n=>n===x.e.nome||!itens.some(y=>y.e.nome===n));
+    itens.forEach(x=>x.e.etapa='');separaEtapas(itens.map(x=>x.e));itens.forEach(x=>{if(!x.on&&x.e.etapa==='Prioritário')x.e.etapa='Complementar'});separaEtapas(marcados().map(x=>x.e));
+    const p=sel.value,pr=marcados().find(x=>x.e.etapa==='Prioritário'),nota=!pr?'Sem um composto marcado, este dia fica só com isoladores, sem exercício prioritário.':pr.g!==p?`O prioritário é o composto que exige mais técnica ou energia. ${p} abre os isoladores.`:'';
+    $('#prev').innerHTML=(nota?`<p class="tip" style="margin-top:14px">${nota}</p>`:'')+ETAPAS.map(([k,t])=>{const l=itens.filter(x=>x.e.etapa===k);return l.length?`<h3>${t}</h3><ul>${l.map(x=>{const i=itens.indexOf(x),ops=x.v.filter(n=>n===x.e.nome||!itens.some(y=>y.e.nome===n));
       return `<li><input type="checkbox" data-i="${i}" aria-label="Incluir ${esc(x.e.nome)}"${x.on?' checked':''}><div>${ops.length>1?`<select data-i="${i}" aria-label="Variação de ${esc(x.e.nome)}">${ops.map(n=>`<option${n===x.e.nome?' selected':''}>${esc(n)}</option>`).join('')}</select>`:`<b>${esc(x.e.nome)}</b>`}<small>${esc(`${x.e.series} × ${x.e.reps}, descanso ${x.e.descanso}, ${x.e.intensidade}`)}</small></div></li>`}).join('')}</ul>`:''}).join('');conta()};
   sel.onchange=gera;chips.forEach(b=>b.onclick=()=>{b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');gera()});
-  $('#prev').onchange=ev=>{const i=ev.target.dataset.i,x=itens[i];if(ev.target.type==='checkbox'){x.on=ev.target.checked;conta();return}
+  $('#prev').onchange=ev=>{const i=ev.target.dataset.i,x=itens[i];if(ev.target.type==='checkbox'){x.on=ev.target.checked;lista();$(`#prev input[data-i="${i}"]`)?.focus();return}
     x.e=exEtapa(ev.target.value,x.e.etapa);lista();$(`#prev select[data-i="${i}"]`)?.focus()};
   fr.onsubmit=ev=>{ev.preventDefault();const m=marcados().map(x=>x.e);if(!m.length)return;const nomes=[sel.value,...outros()];d.close();
     muda(()=>{S.exercicios=[...S.exercicios.filter(e=>e.dia!==dia),...m];S.dias[dia].sessao=nomes.map((n,i)=>i?n.toLowerCase():n).join(' + ')},'Treino montado por etapas',1)};
   gera();if(!d.open)d.showModal();d.scrollTop=0;
 }
-const organizaDia=()=>muda(()=>separaEtapas(S.exercicios.filter(e=>e.dia===dia)),'Etapas marcadas. Mude em Editar, se precisar.',1);
+const organizaDia=()=>muda(()=>separaEtapas(doDia(dia)),'Etapas marcadas. Mude em Editar, se precisar.',1);
+/* o que mudaria se as etapas do dia seguissem a metodologia; nada muda sem a pessoa aceitar */
+const foraDeEtapa=l=>{const n=etapasDe(l);return l.map((e,i)=>({e,para:n[i]})).filter(x=>(x.e.etapa||'')!==x.para)};
+function confereEtapas(){
+  const l=foraDeEtapa(doDia(dia)),d=$('#dlg'),pri=etapasDe(doDia(dia)).includes('Prioritário');if(!l.length)return;
+  d.innerHTML=`<h2 id="dt">Conferir etapas</h2><p class="note" style="margin-bottom:12px">${pri?'O prioritário é um só, o composto que exige mais técnica ou energia. Os outros compostos são complementares.':'Este dia só tem isoladores, então fica sem exercício prioritário.'} Mantenha como está se a escolha foi sua.</p>
+  <ul class="alertas">${l.map(({e,para})=>`<li><b>${esc(e.nome)}</b><br>${e.etapa||'Sem etapa'} → ${para}</li>`).join('')}</ul>
+  <div class="foot"><button data-a="fecha">Manter como está</button><button class="p" data-a="aceitaet">Corrigir etapas</button></div>`;
+  d.showModal();
+}
 const limpaDia=()=>muda(()=>{S.exercicios=S.exercicios.filter(e=>e.dia!==dia);S.dias[dia].sessao=''},'Exercícios do dia removidos',1);
 /* troca só por hoje: primeiro os nomes parecidos com o da ficha, depois os feitos há menos tempo */
 function editaTroca(id){
@@ -1232,7 +1249,8 @@ const DIVISOES={2:[['Terça',CORPO_A],['Sexta',CORPO_B]],
      ['Sexta',['Inferiores B',['c','Agachamento'],['i','Mesa flexora'],['c','Agachamento búlgaro com halteres'],['i','Panturrilha em pé ou sentado']]]]};
 const GUIA_GERAL=['Aquecimento','RIR','Progressão dupla','Falha muscular','Recuperação','Segurança'];
 const fichaVazia=(titulo='Minha ficha',subtitulo='')=>({titulo,subtitulo,dias:Object.fromEntries(DIAS.map(d=>[d,{sessao:'',corrida:'',obs:''}])),exercicios:[],guia:copia(PADRAO.guia.filter(g=>GUIA_GERAL.includes(g.tema)))});
-/* Metodologia por etapas. Cada item é uma escolha da sessão: c = composto, i = isolador, v = variações, op = começa desmarcado.
+/* Metodologia por etapas. Cada item é uma escolha da sessão: c = composto, i = isolador, k = complemento
+   que não é isolador nem abre a sessão, v = variações, op = começa desmarcado.
    Séries, repetições, descanso, RIR e orientação vêm da ficha original (PADRAO) quando ela tem o exercício; senão, de C e I. */
 const GRUPOS={
   Peito:[{t:'c',v:['Supino inclinado com halteres','Supino convergente ou máquina','Supino reto na máquina ou com barra']},{t:'c',v:['Supino reto na máquina ou com barra','Supino convergente ou máquina','Supino inclinado com halteres']},{t:'i',v:['Crucifixo na máquina','Crossover na polia']}],
@@ -1241,19 +1259,31 @@ const GRUPOS={
   'Trapézio':[{t:'i',v:['Encolhimento com halteres','Encolhimento na máquina ou barra']},{t:'i',v:['Face pull'],op:1}],
   'Bíceps':[{t:'i',v:['Rosca direta','Rosca inclinada com halteres','Rosca Scott','Rosca martelo']},{t:'i',v:['Rosca martelo','Rosca inclinada com halteres','Rosca Scott'],op:1}],
   'Tríceps':[{t:'i',v:['Tríceps na corda']}],
-  Antebraço:[{t:'i',v:['Flexão de punho']},{t:'i',v:['Extensão de punho']},{t:'i',v:['Rosca inversa',"Farmer's walk"],op:1}],
+  Antebraço:[{t:'i',v:['Flexão de punho']},{t:'i',v:['Extensão de punho']},{t:'i',v:['Rosca inversa'],op:1},{t:'k',v:["Farmer's walk"],op:1}],
   Pernas:[{t:'c',v:['Leg press','Agachamento']},{t:'c',v:['Levantamento terra romeno com halteres']},{t:'i',v:['Cadeira extensora']},{t:'i',v:['Mesa flexora']},{t:'i',v:['Panturrilha em pé ou sentado']}]};
-const NUM_C=['3','8–12','120–180 s','1–3 RIR'],NUM_I=['2','10–15','60–90 s','1–2 RIR'];
+const NUM_C=['3','8–12','120–180 s','1–3 RIR'],NUM_I=['2','10–15','60–90 s','1–2 RIR'],NUM_K=['2','','60–90 s',''];
 const TIPO_EX=new Map([...Object.values(GRUPOS).flat().flatMap(x=>x.v.map(n=>[n,x.t])),...Object.values(DIVISOES).flat().flatMap(([,[,...l]])=>l.map(([t,n])=>[n,t]))]);
 function exEtapa(nome,etapa){
-  const m=PADRAO.exercicios.find(x=>x.nome===nome),[series,reps,descanso,intensidade]=m?[m.series,m.reps,m.descanso,m.intensidade]:TIPO_EX.get(nome)==='c'?NUM_C:NUM_I;
-  return {id:uid(),dia,nome,series,reps,descanso,intensidade,dica:m?.dica||'',etapa};
+  const m=PADRAO.exercicios.find(x=>x.nome===nome),[series,reps,descanso,intensidade]=m?[m.series,m.reps,m.descanso,m.intensidade]:{c:NUM_C,k:NUM_K}[TIPO_EX.get(nome)]||NUM_I;
+  return {id:uid(),dia,nome,series,reps,descanso,intensidade,dica:m?.dica||(TIPO_EX.get(nome)==='k'?'Defina a distância ou o tempo de cada série.':''),etapa};
 }
-/* O primeiro composto do dia é o prioritário. Um exercício que o app não conhece conta como composto se descansa 90 s ou mais. */
-function separaEtapas(l){
-  const comp=e=>{const t=TIPO_EX.get(e.nome);return t?t==='c':(segDescanso(e.descanso)||0)>=90},pri=l.find(comp)||l[0];
-  l.forEach(e=>e.etapa=e===pri?'Prioritário':comp(e)?'Complementar':'Isolador');
+/* Tipo de um exercício: o do catálogo; fora dele, pelo nome; se o nome não diz, composto é o que descansa 90 s ou mais. */
+function tipoDe(e){
+  const t=TIPO_EX.get(e.nome);if(t)return t;
+  const n=e.nome.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  if(/farmer/.test(n))return 'k';
+  if(/supino|paralela|mergulho|agachamento|leg ?press|\bhack\b|\bterra\b|stiff|afundo|\bavanco|passada|pelvica|hip thrust|flex(ao|oes) de braco/.test(n))return 'c';
+  if(/tric[ei]|bicep|rosca|testa|crucifixo|cross ?over|voador|peck|elevac(ao|oes) (lateral|frontal)|encolhimento|extensora|flexora|panturrilha|punho|face ?pull|pull ?over|\babdu|\badu|coice|abdominal|prancha/.test(n))return 'i';
+  if(/remada|puxada|pull ?down|barra fixa|desenvolvimento/.test(n))return 'c';
+  return (segDescanso(e.descanso)||0)>=90?'c':'i';
 }
+/* Etapa de cada exercício da sessão, na ordem de l. O prioritário é um composto: o que já estava marcado ou, se não, o primeiro.
+   Dia só de isoladores fica sem prioritário. Preparação e finalização não mudam. */
+function etapasDe(l){
+  const comp=l.filter(e=>!LIVRES.includes(e.etapa)&&tipoDe(e)==='c'),pri=comp.find(e=>e.etapa==='Prioritário')||comp[0];
+  return l.map(e=>LIVRES.includes(e.etapa)?e.etapa:e===pri?'Prioritário':tipoDe(e)==='i'?'Isolador':'Complementar');
+}
+const separaEtapas=l=>{const n=etapasDe(l);l.forEach((e,i)=>e.etapa=n[i])};
 /* estimativa: 8 min de preparação, 45 s por série, o descanso da ficha e 1 min para mudar de aparelho */
 const minutos=l=>Math.round(8+l.reduce((t,e)=>t+(+e.series||0)*(45+(segDescanso(e.descanso)||60))/60+1,0));
 /* A semana de exemplo da metodologia: quatro sessões, com prioridade para peito, ombros e trapézio. */
@@ -1456,7 +1486,7 @@ function alertas(){
   if(rec.semana)out.push([4,'Precisa de uma semana leve','queda em '+nomes(rec.semana.exs)]);
   else if(cai.length)out.push([3,'Desempenho em queda',nomes(cai)]);
   const par=parados(S.registros).filter(n=>na.has(n)&&!rec.exs.has(n));if(par.length&&!rec.semana)out.push([2,'Sem evoluir há 3 semanas ou mais',nomes(par)]);
-  const sobe=rec.semana?[]:[...new Set(S.exercicios.filter(e=>!rec.exs.has(e.nome)&&progressao(e,ultimo(e.nome))?.sobe).map(e=>e.nome))];if(sobe.length)out.push([1,'Pronto para subir a carga',nomes(sobe)]);
+  const sobe=rec.semana?[]:[...new Set(S.exercicios.filter(e=>e.etapa!=='Preparação'&&!rec.exs.has(e.nome)&&progressao(e,ultimo(e.nome))?.sobe).map(e=>e.nome))];if(sobe.length)out.push([1,'Pronto para subir a carga',nomes(sobe)]);
   const sm=semanaAtual(),feito=TIPOS.filter(([k])=>sm[k].plano.length).map(([k,n])=>`${n.toLowerCase()} ${sm[k].cobre.size} de ${sm[k].plano.length}`).join(', ');
   return {lista:out.sort((a,b)=>b[0]-a[0]),feito,ult};
 }
@@ -1529,7 +1559,7 @@ const acoes={
   entrar,sair,recarrega:()=>location.reload(),med:v=>{evoM=v;render();$(`.seg [data-v="${v}"]`).focus({preventScroll:true})},
   tab:v=>{if(alvo&&v==='alunos'){voltaAlunos();return}aba=v;render();scrollTo(0,0);if(v==='alunos')carregaPainel()},dia:v=>{dia=v;verFalta=false;render();$(`.week [data-v="${v}"]`).focus({preventScroll:true})},
   falta:()=>{verFalta=!verFalta;render();$('[data-a=falta]').focus({preventScroll:true})},
-  edia:editaDia,cop:copiaDia,monta:montaDia,organiza:organizaDia,rem:v=>muda(tira('exercicios',v),'Exercício removido',1),limpa:limpaDia,eex:editaEx,ereg:v=>editaReg(v),ecor:(v,b)=>editaCardio(v,b.dataset.d),efor:v=>editaGarmin('forcas',v),eati:v=>editaGarmin('atividades',v),evot:v=>{
+  edia:editaDia,cop:copiaDia,monta:montaDia,organiza:organizaDia,confet:confereEtapas,aceitaet:()=>{$('#dlg').close();organizaDia()},rem:v=>muda(tira('exercicios',v),'Exercício removido',1),limpa:limpaDia,eex:editaEx,ereg:v=>editaReg(v),ecor:(v,b)=>editaCardio(v,b.dataset.d),efor:v=>editaGarmin('forcas',v),eati:v=>editaGarmin('atividades',v),evot:v=>{
     /* com "Todos" ligado, o primeiro toque isola o tipo; os seguintes somam ou tiram */
     evoT=!v?[]:evoT.includes(v)?evoT.filter(x=>x!==v):[...evoT,v];render();
     [...document.querySelectorAll('.chips button')].find(b=>b.dataset.v===v)?.focus({preventScroll:true})},per:escolhePeriodo,reg:v=>{const e=S.exercicios.find(x=>x.id===v);editaReg(null,{...e,nome:nomeHoje(e)})},troca:editaTroca,egui:editaGuia,gsync:sincGarmin,menu,

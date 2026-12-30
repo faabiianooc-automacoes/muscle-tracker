@@ -8,7 +8,7 @@ import { publicaRegras, publicaSite } from './publicar.mjs';
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const pega = (de, ate) => { const i = html.indexOf(de), j = html.indexOf(ate, i); assert.ok(i >= 0 && j > i, 'trecho não encontrado: ' + de); return html.slice(i, j); };
 const linha = n => pega(`const ${n}=`, '\n');
-const { fichaModelo, parados, DIAS } = new Function(`${pega('const PADRAO =', '\n')}\n${['DIAS', 'uid', 'copia', 'hoje', 'numero', 'doisD', 'somaDias', 'conta_', 'cargaDaSerie', 'seriesDe', 'forcaDe'].map(linha).join('\n')}
+const { fichaModelo, parados, DIAS } = new Function(`${pega('const PADRAO =', '\n')}\n${['LIVRES', 'DIAS', 'uid', 'copia', 'hoje', 'numero', 'doisD', 'somaDias', 'conta_', 'cargaDaSerie', 'seriesDe', 'forcaDe'].map(linha).join('\n')}
 ${pega('const OBJETIVOS=', 'const camposModelo')}${pega('function parados', '/* Lê S;')}
 return {fichaModelo,parados,DIAS}`)();
 
