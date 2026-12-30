@@ -89,6 +89,14 @@ textarea{resize:vertical;min-height:96px}
 .menu p{font-size:.88rem;color:var(--mut)}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:8px;z-index:3;width:max-content;max-width:calc(100vw - 24px);min-height:48px}
 #toast button{background:none;border:0;text-decoration:underline;color:inherit}
+#desc{position:fixed;inset:auto 0 calc(57px + env(safe-area-inset-bottom));background:var(--soft);border-top:1px solid var(--line);padding:6px 0;z-index:2}
+#desc .w{display:flex;align-items:center;gap:8px}
+#desc b{font-size:1.5rem;font-variant-numeric:tabular-nums;flex:none}
+#desc p{flex:1;min-width:0;font-size:.84rem;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#desc button{flex:none;padding:8px 12px}
+#desc.fim{background:var(--act);color:var(--on)}#desc.fim button{color:var(--ink)}
+body.descansa{padding-bottom:calc(144px + env(safe-area-inset-bottom))}
+body.descansa #toast{bottom:calc(134px + env(safe-area-inset-bottom))}
 .login{max-width:400px;margin:12vh auto 0;text-align:center}
 .login p{color:var(--mut);margin:10px 0 22px}
 .login button{width:100%}
@@ -123,6 +131,7 @@ tr:last-child td{border-bottom:0}
 <div id="alert" role="alert" hidden><div class="w"></div></div>
 <main class="w" id="m"><p class="empty">Abrindo…</p></main>
 <nav aria-label="Seções" hidden><div class="w"><button data-a="tab" data-v="semana">Semana</button><button data-a="tab" data-v="registro">Registro</button><button data-a="tab" data-v="evolucao">Evolução</button><button data-a="tab" data-v="guia">Orientações</button></div></nav>
+<div id="desc" role="region" aria-label="Descanso" hidden><div class="w"><b role="timer"></b><p aria-live="polite"></p><button data-a="dmais" aria-label="Mais 15 segundos">+15 s</button><button data-a="dfim">Parar</button></div></div>
 <dialog id="dlg" aria-labelledby="dt"></dialog>
 <div id="toast" role="status" hidden></div>
 <input type="file" id="file" accept=".json,application/json" hidden>
@@ -222,7 +231,7 @@ function chegou(){
 function aplica(){
   if($('#dlg').open){adiado=true;return}
   adiado=false;const n=juntaNuvem(),mudou=est(n)!==est(S);S=n;
-  if(!pronto){pronto=true;$('nav').hidden=$('#op').hidden=false;render()}else if(mudou)render();
+  if(!pronto){pronto=true;$('nav').hidden=$('#op').hidden=false;render();retomaDesc()}else if(mudou)render();
 }
 /* primeira entrada: cria a ficha na nuvem e leva o que já estava salvo neste navegador */
 function migra(){
@@ -243,7 +252,7 @@ async function sair(){
   if((pend.f||pend.r)&&pronto){$('#dlg').close();toast('Há alterações ainda não enviadas. Conecte-se antes de sair.');return}
   sair_.forEach(f=>f());
   try{await A.signOut(auth);await F.terminate(db);await F.clearIndexedDbPersistence(db)}catch(e){console.warn(e)}
-  try{localStorage.removeItem(KEY+'-migrado');localStorage.removeItem(KG)}catch(e){}
+  try{localStorage.removeItem(KEY+'-migrado');localStorage.removeItem(KG);localStorage.removeItem(KD)}catch(e){}
   location.reload();
 }
 let tt;
@@ -314,7 +323,7 @@ function vSemana(){
   ${ex.length?`<ul class="list">${ex.map(e=>{const u=ultimo(e.nome);return `<li class="card"><h3>${esc(e.nome)}</h3>
    <dl class="nums">${[['Séries',e.series],['Repetições',e.reps],['Descanso',e.descanso],['Intensidade',e.intensidade]].map(x=>`<div><dt>${x[0]}</dt><dd>${esc(x[1]||'–')}</dd></div>`).join('')}</dl>
    <p class="tip">${esc(e.dica)}</p>${u?`<p class="last"><b>Último (${dataBR(u.data).slice(0,5)}):</b> ${esc(resumo(u)||'sem números')}</p>`:''}${vProxima(e,u)}
-   <div class="act"><button class="p" data-a="reg" data-v="${esc(e.id)}">Registrar</button><span><button class="t" data-a="eex" data-v="${esc(e.id)}" aria-label="Editar ${esc(e.nome)}">Editar</button><button class="t d" data-a="rem" data-v="${esc(e.id)}" aria-label="Remover ${esc(e.nome)}">Remover</button></span></div></li>`}).join('')}</ul>`:'<p class="empty">Monte o treino deste dia: copie o de outro dia e ajuste, ou adicione os exercícios um a um.</p>'}
+   <div class="act"><button class="p" data-a="reg" data-v="${esc(e.id)}">Registrar</button>${botaoDescanso(e)}<span><button class="t" data-a="eex" data-v="${esc(e.id)}" aria-label="Editar ${esc(e.nome)}">Editar</button><button class="t d" data-a="rem" data-v="${esc(e.id)}" aria-label="Remover ${esc(e.nome)}">Remover</button></span></div></li>`}).join('')}</ul>`:'<p class="empty">Monte o treino deste dia: copie o de outro dia e ajuste, ou adicione os exercícios um a um.</p>'}
   <div class="foot"><button class="p" data-a="eex">Adicionar exercício</button><button data-a="cop">Copiar de outro dia</button></div>${ex.length?`<div class="foot"><button class="t d" data-a="limpa">Limpar exercícios do dia</button></div>`:''}`;
 }
 const SO_CORRIDA='#corridas#',SO_FORCA='#forcas#',SO_ATIV='#ativ#';
@@ -596,6 +605,58 @@ function editaGarmin(lista,id){
    [{l:'Excluir',c:'d',f:()=>muda(tira(lista,id),cam?'Atividade excluída':'Sessão excluída',1)}]);
   $('#dlg h2').insertAdjacentHTML('afterend',`<p class="note" style="margin-bottom:14px">${diaDe(c.data)}, ${dataBR(c.data)}: ${esc((cam?resumoA:resumoF)(c))}</p>`);
 }
+/* ---------- cronômetro de descanso ----------
+   Guarda a hora em que o descanso acaba, e não quantos segundos faltam, para continuar certo se a tela apagar ou a página recarregar. */
+const KD=KEY+'-descanso';
+/* lê "60–90 s", "2 min", "1 min 30 s" ou "1:30" e devolve segundos; numa faixa, vale o maior. Vazio vira 60; texto sem tempo, null */
+function segDescanso(t){
+  t=String(t??'').trim().toLowerCase().replace(/(\d),(\d)/g,'$1.$2');if(!t)return 60;
+  const l=[...t.matchAll(/(\d+):(\d\d)|(\d+(?:\.\d+)?)\s*(''|"|s|m|')?/g)].map(m=>({ini:m.index,fim:m.index+m[0].length,rel:m[1]&&+m[1]*60+ +m[2],n:+m[3],u:m[4]&&(/^(m|')$/.test(m[4])?60:1)}));
+  const tempos=[];let un=0;
+  for(let i=l.length-1;i>=0;i--){const x=l[i],a=l[i-1];
+    if(x.rel!=null){tempos.push(x.rel);continue}
+    /* "1 min 30 s": os minutos logo antes somam com estes segundos */
+    if(a?.u===60&&x.u!==60&&/^(in(utos?)?)?\.?\s*(e\s*)?$/.test(t.slice(a.fim,x.ini))){tempos.push(a.n*60+x.n);un=60;i--;continue}
+    un=x.u||un||(x.n<=5?60:1);tempos.push(x.n*un)}
+  const s=Math.round(Math.max(0,...tempos));return s>0?Math.min(s,3600):null;
+}
+const botaoDescanso=e=>{const s=segDescanso(e.descanso);return s?`<button data-a="desc" data-v="${esc(e.id)}" aria-label="Iniciar descanso de ${relogio(s)}, ${esc(e.nome)}">Descansar ${relogio(s)}</button>`:''};
+let desc=null,descT,trava=null,pedindo=false;
+const guardaDesc=()=>{try{desc&&!desc.acabou?localStorage.setItem(KD,JSON.stringify(desc)):localStorage.removeItem(KD)}catch(e){}};
+/* o navegador solta a trava da tela sempre que o app sai da frente; por isso ela é pedida de novo na volta */
+async function telaAcesa(){
+  const quer=()=>!!desc&&!desc.acabou&&!document.hidden;
+  if(!quer()){const t=trava;trava=null;t?.release().catch(()=>{});return}
+  if(trava&&!trava.released||pedindo)return;
+  pedindo=true;let ok=false;
+  try{trava=await navigator.wakeLock.request('screen');ok=true}catch(e){}
+  pedindo=false;
+  if(!quer())telaAcesa();else if(desc.apaga===ok){desc.apaga=!ok;pintaDesc()}
+}
+function pintaDesc(){
+  const d=$('#desc');d.hidden=!desc;document.body.classList.toggle('descansa',!!desc);if(!desc)return;
+  d.classList.toggle('fim',!!desc.acabou);
+  const falta=Math.max(0,Math.ceil((desc.fim-Date.now())/1000)),p=d.querySelector('p');
+  const tx=desc.acabou?'Descanso encerrado. Próxima série: '+desc.nome:(desc.apaga?'Não deixe a tela apagar. ':'')+desc.nome;
+  d.querySelector('b').textContent=relogio(falta);if(p.textContent!==tx)p.textContent=tx;
+  d.querySelector('[data-a="dmais"]').hidden=!!desc.acabou;d.querySelector('[data-a="dfim"]').textContent=desc.acabou?'Fechar':'Parar';
+}
+function passaDesc(){
+  if(!desc)return;
+  /* com o app fora da frente o navegador não vibra: o aviso fica para a volta */
+  if(!desc.acabou&&Date.now()>=desc.fim&&!document.hidden){desc.acabou=Date.now();navigator.vibrate?.([400,150,400,150,600]);guardaDesc();telaAcesa()}
+  if(desc.acabou&&Date.now()-desc.acabou>30000){paraDesc();return}
+  pintaDesc();
+}
+function ligaDesc(d){desc=d;clearInterval(descT);descT=setInterval(passaDesc,250);guardaDesc();passaDesc();telaAcesa()}
+function paraDesc(){desc=null;clearInterval(descT);navigator.vibrate?.(0);guardaDesc();pintaDesc();telaAcesa()}
+function iniciaDesc(id){const e=S.exercicios.find(x=>x.id===id),s=e&&segDescanso(e.descanso);if(s)ligaDesc({nome:e.nome,fim:Date.now()+s*1000,apaga:false})}
+function retomaDesc(){
+  let d=null;try{d=JSON.parse(localStorage.getItem(KD))}catch(e){}
+  if(d&&typeof d.nome==='string'&&d.fim>Date.now()&&d.fim<Date.now()+72e5)ligaDesc({nome:d.nome,fim:d.fim,apaga:false});
+}
+document.addEventListener('visibilitychange',()=>{if(desc){passaDesc();telaAcesa()}});
+
 /* ---------- sincronizar o Garmin na hora ----------
    Pede ao GitHub para rodar o workflow garmin.yml. O token é colado pelo dono, fica só neste aparelho
    e nunca vai para o código, a nuvem ou o backup. */
@@ -675,6 +736,7 @@ async function excel(){
   baixa(new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`ficha-treino-${hoje()}.xlsx`);
 }
 const acoes={
+  desc:iniciaDesc,dmais:()=>{if(desc&&!desc.acabou){desc.fim+=15000;guardaDesc();pintaDesc()}},dfim:paraDesc,
   entrar,sair,recarrega:()=>location.reload(),med:v=>{evoM=v;render();$(`.seg [data-v="${v}"]`).focus({preventScroll:true})},
   tab:v=>{aba=v;render();scrollTo(0,0)},dia:v=>{dia=v;render();$(`.week [data-v="${v}"]`).focus({preventScroll:true})},
   edia:editaDia,cop:copiaDia,rem:v=>muda(tira('exercicios',v),'Exercício removido',1),limpa:limpaDia,eex:editaEx,ereg:v=>editaReg(v),ecor:v=>editaCorrida(v),efor:v=>editaGarmin('forcas',v),eati:v=>editaGarmin('atividades',v),evot:v=>{evoT=v;render();$(`.seg [data-v="${v}"]`).focus({preventScroll:true})},reg:v=>editaReg(null,S.exercicios.find(e=>e.id===v)),egui:editaGuia,gsync:sincGarmin,menu,
