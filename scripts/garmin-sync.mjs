@@ -74,14 +74,20 @@ export function registro(a) {
 }
 
 /* Só entra atividade nova. Importada antes não volta, mesmo que tenha sido apagada no app.
-   Uma corrida digitada à mão vale por uma do Garmin no mesmo dia com distância até 10% diferente. */
+   Um cardio digitado à mão vale por um do Garmin do mesmo tipo e dia, com distância até 10% diferente
+   ou, se um dos dois não tem distância, com tempo até 20% diferente. */
+const FAMILIAS = [['corrida', /(^|_)run(ning)?(_|$)/], ['caminhada', /walk|hiking/], ['bicicleta', /cycling|biking|(^|_)(bike|ride)(_|$)/], ['natacao', /swim/], ['remo', /rowing/], ['escada', /stair/]];
+const familia = r => r.tipo === 'corrida' ? 'corrida' : r.tipo === 'atividade' ? FAMILIAS.find(f => f[1].test(r.esporte))?.[0] ?? r.esporte : null;
+const perto = (a, b, folga) => Math.abs(a - b) <= b * folga;
+const mesma = (manual, c) => manual.data === c.data && familia(manual) === familia(c)
+  && (manual.distanciaM && c.distanciaM ? perto(manual.distanciaM, c.distanciaM, .1) : perto(manual.tempoS, c.tempoS, .2));
 export function escolhe(lidas, noApp, importadas) {
   const ja = new Set([...importadas, ...noApp.map(r => r.id)]);
-  const manuais = noApp.filter(r => r.tipo === 'corrida' && r.origem !== 'garmin');
+  const manuais = noApp.filter(r => familia(r) && r.origem !== 'garmin');
   const novas = [];
   let repetidas = 0;
   for (const c of lidas) {
-    const i = c.tipo !== 'corrida' ? -1 : manuais.findIndex(r => r.data === c.data && Math.abs(r.distanciaM - c.distanciaM) <= c.distanciaM * .1);
+    const i = manuais.findIndex(r => mesma(r, c));
     if (i >= 0) manuais.splice(i, 1);
     if (ja.has(c.id)) continue;
     if (i >= 0) repetidas++; else novas.push(c);

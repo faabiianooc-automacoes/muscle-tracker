@@ -39,7 +39,7 @@ Segredos do repositório, em Settings, Secrets and variables, Actions:
 - Para rodar na hora, ou buscar desde outra data: Actions, Sincronizar Garmin, Run workflow.
 - Pelo app: Registro, Sincronizar Garmin. Na primeira vez em cada aparelho, o app pede um token do GitHub restrito a este repositório, só com a permissão Actions (leitura e escrita). Ele fica no aparelho, não no código. Se perder o aparelho, apague o token em [Personal access tokens](https://github.com/settings/personal-access-tokens).
 - Uma atividade apagada no app não volta, e as editadas não são sobrescritas.
-- Uma corrida digitada à mão no mesmo dia, com distância até 10% diferente, impede a cópia da equivalente do Garmin.
+- Um cardio digitado à mão impede a cópia do equivalente do Garmin: mesmo tipo e dia, com distância até 10% diferente ou, sem distância em um dos dois, tempo até 20% diferente.
 - O GitHub desativa workflows agendados de repositórios públicos depois de 60 dias sem atividade no repositório. Se isso acontecer, reative em Actions.
 
 Testes: `node --test scripts/garmin-sync.test.mjs`
