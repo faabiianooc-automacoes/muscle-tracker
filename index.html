@@ -146,6 +146,12 @@ small{font-size:.84rem;font-weight:400;color:var(--mut)}.op small,.menu small{di
 .monta select{min-width:0;flex:1;width:100%}.monta label>span{flex:1;min-width:0}.monta li{display:flex;gap:12px;align-items:center;border-top:1px solid var(--line);padding:8px 0}.monta ul{list-style:none;margin:0;padding:0}.monta li>input{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--act);margin:0}.monta li>div{flex:1;min-width:0}.monta small{display:block}.monta h3{font-size:.95rem;margin:14px 0 4px}
 /* na ficha de um aluno, o treinador não registra treino */
 .vendo :is([data-a=reg],[data-a=ereg],[data-a=ecor],[data-a=efor],[data-a=eati],[data-a=troca],[data-a=desc],[data-a=gsync]){display:none}
+/* aba Registro: linhas dentro de um cartão */
+.linhas{padding:2px 16px;margin-top:8px}.li{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:9px 0;border-top:1px solid var(--line)}.li:first-child{border-top:0}
+button.li{border-width:1px 0 0;border-radius:0;background:none;text-align:left;white-space:normal;font-weight:400}
+.li>span{flex:1;min-width:0}.li b{display:block;font-weight:600}.li small{display:block;font-variant-numeric:tabular-nums}.li>button{flex:none}.li>.t{margin-right:-10px}.li>.t:first-child{margin-left:-10px}
+.li .mk{width:20px;height:20px}.li .mk svg{width:14px;height:14px}.seta{font-style:normal;font-size:1.3rem;color:var(--mut)}
+.hist{align-items:center;margin-bottom:8px}.hist h3{font-size:1.08rem}.hist .t{margin-right:-10px}
 .login{max-width:400px;margin:10vh auto 0;text-align:center}
 .login p{color:var(--mut);margin:10px 0 22px}
 .login button{width:100%}
@@ -682,21 +688,54 @@ const CARDIOS=[['Corrida','running'],['Caminhada','walking'],['Bicicleta','cycli
 const NOMES_CARDIO=new Set(CARDIOS.map(x=>ESPORTES[x[1]]).concat('Mountain bike','Bicicleta virtual','Bicicleta elétrica','Natação em águas abertas','Remo','Marcha'));
 const ehCardio=c=>c.origem==='manual'||NOMES_CARDIO.has(esporteDe(c));
 const nomeCardio=c=>c.tipo==='corrida'?'Corrida':esporteDe(c), resumoCardio=c=>(c.tipo==='corrida'?resumoC:resumoA)(c);
+/* título, resumo e formulário de correção de qualquer registro */
+const partesDe=r=>r.tipo==='medida'?{t:!temGrupo(r,'cm')?'Peso':temGrupo(r,'peso')?'Peso e medidas':'Medidas do corpo',x:resumoM(r),a:'emed'}
+  :r.tipo==='corrida'?{t:r.titulo||'Corrida',x:resumoC(r),a:'ecor',n:r.origem==='garmin'?'Importada do Garmin':''}
+  :r.tipo==='forca'?{t:r.titulo||'Musculação',x:resumoF(r),a:'efor',n:'Sessão de força importada do Garmin'}
+  :r.tipo==='atividade'?{t:r.titulo||esporteDe(r),x:resumoA(r),a:r.origem==='manual'?'ecor':'eati',n:r.origem==='garmin'?esporteDe(r)+', do Garmin':''}
+  :{t:r.ex,x:resumo(r)||'sem números',a:'ereg'};
+/* no histórico a linha inteira abre a correção; na ficha de um aluno ela só mostra */
+function linhaHist(r){
+  const {t,x,a,n}=partesDe(r),c=`<span><b>${esc(t)}</b><small>${esc(x)}</small>${n?`<small>${esc(n)}</small>`:''}${r.obs?`<small>${esc(r.obs)}</small>`:''}</span>`;
+  return alvo?`<div class="li">${c}</div>`:`<button class="li" data-a="${a}" data-v="${esc(r.id)}">${c}<i class="seta" aria-hidden="true">›</i></button>`;
+}
+/* o dia de hoje: o que falta e o que já foi anotado, com o registro a um toque */
+function vHoje(){
+  const h=hoje(),d=diaDe(h),D=S.dias[d],ex=doDia(d),curta=x=>dataBR(x).slice(0,5),usados=new Set();
+  const li=(m,t,x,b)=>`<div class="li">${m}<span><b>${esc(t)}</b><small>${esc(x)}</small></span>${b}</div>`;
+  const corrige=(a,id,t,g)=>`<button class="t" data-a="${a}" data-v="${esc(id)}"${g?` data-g="${g}"`:''} aria-label="Corrigir ${esc(t)}">Corrigir</button>`;
+  const feito=(r,k)=>{const {t,x,a}=partesDe(r);return li(marcaS(k,1),t,x,corrige(a,r.id,t))};
+  let n=0;
+  const plano=ex.map(e=>{const nome=nomeHoje(e),u=ultimo(nome),sub=nome!==e.nome?`No lugar de ${e.nome}. `:'';
+    if(u&&u.data===h){n++;usados.add(u.id);return li(marcaS('forca',1),nome,resumo(u)||'sem números',corrige('ereg',u.id,nome))}
+    return li(marcaS('forca'),nome,sub+(u?`Último: ${resumo(u)||'sem números'}`:'Ainda sem carga registrada'),`<button class="p" data-a="reg" data-v="${esc(e.id)}" aria-label="Registrar ${esc(nome)}">Registrar</button>`)}).join('');
+  /* feitos hoje fora da ficha do dia, e a sessão que veio do Garmin */
+  const extras=[...ordenados().filter(r=>r.data===h&&!usados.has(r.id)),...S.forcas.filter(c=>c.data===h)].map(r=>feito(r,'forca')).join('');
+  const cardios=corridasOrd([...S.corridas,...S.atividades]),cHoje=cardios.filter(c=>c.data===h),uc=cardios.find(c=>c.data<h&&(c.tipo==='corrida'||ehCardio(c)));
+  const falta=D.corrida&&!cHoje.some(c=>c.tipo==='corrida'||esporteDe(c)===ESPORTES.running);
+  const corpo=(g,t,a)=>{
+    const m=S.medidas.filter(x=>temGrupo(x,g)&&x.data<=h).reduce((u,x)=>!u||x.data>u.data?x:u,null),x=m&&resumoM(m,doGrupo(g));
+    return m?.data===h?li('',t,'Hoje: '+x,corrige('emed',m.id,a,g)):li('',t,m?`Último (${curta(m.data)}): ${x}`:'Ainda sem registro',`<button data-a="emed" data-g="${g}" aria-label="Registrar ${a}">Registrar</button>`)};
+  const tit=D.sessao||'Musculação';
+  return `<div class="top"><h2>Hoje, ${d.toLowerCase()}</h2></div><p class="note">${ex.length?`${esc(tit)}: ${n} de ${conta_(ex.length,'exercício anotado','exercícios anotados')}`:'Sem exercícios na ficha para hoje.'}</p>
+  <div class="card linhas">${plano}${extras}<div class="li"><button class="t" data-a="ereg">${ex.length?'Outro exercício':'Registrar um exercício'}</button></div></div>
+  <h3 class="et">${comCorpo()?'Cardio e corpo':'Cardio'}</h3>
+  <div class="card linhas">${cHoje.map(c=>feito(c,'corrida')).join('')}${li('',cHoje.length?'Outro cardio':'Cardio',falta?'Previsto para hoje: '+D.corrida:uc?`Último (${curta(uc.data)}): ${nomeCardio(uc)}, ${resumoCardio(uc)}`:'Corrida, caminhada, bicicleta e outros',`<button${falta?' class="p"':''} data-a="ecor" aria-label="Registrar cardio">Registrar</button>`)}${comCorpo()?corpo('peso','Peso','peso')+corpo('cm','Medidas','medidas do corpo'):''}</div>`;
+}
 let verReg=30;
 function vRegistro(){
   const nomes=[...new Set(S.registros.map(r=>r.ex))].sort((a,b)=>a.localeCompare(b,'pt'));
   if(filtro===SO_MEDIDA?!S.medidas.length:filtro===SO_CORRIDA?!S.corridas.length:filtro===SO_FORCA?!S.forcas.length:filtro.startsWith(SO_ATIV)?!S.atividades.some(c=>SO_ATIV+esporteDe(c)===filtro):filtro&&!nomes.includes(filtro))filtro='';
-  let ult='';
-  const itens=[...(filtro&&filtro!==SO_MEDIDA?[]:S.medidas),...(filtro&&filtro!==SO_FORCA?[]:corridasOrd(S.forcas)),...(filtro===SO_MEDIDA||filtro===SO_CORRIDA||filtro===SO_FORCA||filtro.startsWith(SO_ATIV)?[]:ordenados().filter(r=>!filtro||r.ex===filtro)),...(filtro&&filtro!==SO_CORRIDA?[]:corridasOrd()),...corridasOrd(S.atividades).filter(c=>!filtro||SO_ATIV+esporteDe(c)===filtro)].sort((a,b)=>b.data.localeCompare(a.data));
-  const linhaC=c=>`<div class="card log" style="margin-bottom:8px"><div><h3>${esc(c.titulo||'Corrida')}</h3><p>${esc(resumoC(c))}</p>${c.origem==='garmin'?'<p class="tip">Importada do Garmin</p>':''}${c.obs?`<p class="tip">${esc(c.obs)}</p>`:''}</div><button class="t" data-a="ecor" data-v="${esc(c.id)}" aria-label="Editar corrida de ${dataBR(c.data)}">Editar</button></div>`;
-  const linhaF=c=>`<div class="card log" style="margin-bottom:8px"><div><h3>${esc(c.titulo||'Musculação')}</h3><p>${esc(resumoF(c))}</p><p class="tip">Sessão de força importada do Garmin</p>${c.obs?`<p class="tip">${esc(c.obs)}</p>`:''}</div><button class="t" data-a="efor" data-v="${esc(c.id)}" aria-label="Editar sessão de força de ${dataBR(c.data)}">Editar</button></div>`;
-  const linhaA=c=>`<div class="card log" style="margin-bottom:8px"><div><h3>${esc(c.titulo||esporteDe(c))}</h3><p>${esc(resumoA(c))}</p>${c.origem==='garmin'?`<p class="tip">${esc(esporteDe(c))}, do Garmin</p>`:''}${c.obs?`<p class="tip">${esc(c.obs)}</p>`:''}</div><button class="t" data-a="${c.origem==='manual'?'ecor':'eati'}" data-v="${esc(c.id)}" aria-label="Editar ${esc(esporteDe(c))} de ${dataBR(c.data)}">Editar</button></div>`;
-  const linhaM=m=>`<div class="card log" style="margin-bottom:8px"><div><h3>${!temGrupo(m,'cm')?'Peso':temGrupo(m,'peso')?'Peso e medidas':'Medidas do corpo'}</h3><p>${esc(resumoM(m))}</p>${m.obs?`<p class="tip">${esc(m.obs)}</p>`:''}</div><button class="t" data-a="emed" data-v="${esc(m.id)}" aria-label="Editar medidas de ${dataBR(m.data)}">Editar</button></div>`;
-  const linhaR=r=>`<div class="card log" style="margin-bottom:8px"><div><h3>${esc(r.ex)}</h3><p>${esc(resumo(r))}</p>${r.obs?`<p class="tip">${esc(r.obs)}</p>`:''}</div><button class="t" data-a="ereg" data-v="${esc(r.id)}" aria-label="Editar registro de ${esc(r.ex)}">Editar</button></div>`;
-  return `<div class="top" style="margin-top:20px"><h2>Registro</h2></div><div class="par" style="margin-bottom:14px"><button class="p" data-a="ereg">Nova carga</button><button class="p" data-a="ecor">Novo cardio</button>${comCorpo()?'<button class="p" data-a="emed">Novo peso</button><button class="p" data-a="emed" data-g="cm">Novas medidas</button>':''}${legado||souDono()?`<button data-a="gsync" ${gRodando?'disabled':''}>${gRodando?'Sincronizando…':'Sincronizar Garmin'}</button>`:''}</div>`+
-  (nomes.length||S.corridas.length||S.forcas.length||S.atividades.length||S.medidas.length?`<select id="fil" aria-label="Filtrar registros"><option value="">Tudo</option>${S.medidas.length?`<option value="${SO_MEDIDA}"${filtro===SO_MEDIDA?' selected':''}>Só peso e medidas</option>`:''}${S.corridas.length?`<option value="${SO_CORRIDA}"${filtro===SO_CORRIDA?' selected':''}>Só corridas</option>`:''}${S.forcas.length?`<option value="${SO_FORCA}"${filtro===SO_FORCA?' selected':''}>Só sessões de força do Garmin</option>`:''}${[...new Set(S.atividades.map(esporteDe))].sort((a,b)=>a.localeCompare(b,'pt')).map(n=>`<option value="${esc(SO_ATIV+n)}"${filtro===SO_ATIV+n?' selected':''}>Só ${esc(n)}</option>`).join('')}${nomes.map(n=>`<option${n===filtro?' selected':''}>${esc(n)}</option>`).join('')}</select>`+
-   itens.slice(0,verReg).map(r=>{const h=r.data!==ult?`<p class="date">${diaDe(r.data)}, ${dataBR(r.data)}</p>`:'';ult=r.data;return h+(r.tipo==='medida'?linhaM(r):r.tipo==='corrida'?linhaC(r):r.tipo==='forca'?linhaF(r):r.tipo==='atividade'?linhaA(r):linhaR(r))}).join('')+(itens.length>verReg?`<button data-a="maisreg" style="width:100%;margin-top:8px">Mostrar mais antigos (${itens.length-verReg})</button>`:'')
-  :'<p class="empty">Nada registrado ainda. Registre a carga de um exercício, um cardio ou o seu peso.</p>');
+  /* sem filtro, o que é de hoje fica só no bloco de cima; com filtro, a lista traz tudo. O treinador não registra, então vê só a lista */
+  const h=hoje(),separa=!filtro&&!alvo,tem=nomes.length||S.corridas.length||S.forcas.length||S.atividades.length||S.medidas.length;
+  const itens=[...(filtro&&filtro!==SO_MEDIDA?[]:S.medidas),...(filtro&&filtro!==SO_FORCA?[]:corridasOrd(S.forcas)),...(filtro===SO_MEDIDA||filtro===SO_CORRIDA||filtro===SO_FORCA||filtro.startsWith(SO_ATIV)?[]:ordenados().filter(r=>!filtro||r.ex===filtro)),...(filtro&&filtro!==SO_CORRIDA?[]:corridasOrd()),...corridasOrd(S.atividades).filter(c=>!filtro||SO_ATIV+esporteDe(c)===filtro)].sort((a,b)=>b.data.localeCompare(a.data)).filter(r=>!separa||r.data!==h);
+  const dias=itens.slice(0,verReg).reduce((m,r)=>m.set(r.data,[...(m.get(r.data)||[]),r]),new Map());
+  const sinc=legado||souDono()?`<button class="t" data-a="gsync" ${gRodando?'disabled':''}>${gRodando?'Sincronizando…':'Sincronizar Garmin'}</button>`:'';
+  return `${alvo?'<div class="top"><h2>Registro</h2></div>':vHoje()+`<div class="top hist"><h3>${separa?'Dias anteriores':'Histórico'}</h3>${sinc}</div>`}`+
+  (tem?`<select id="fil" aria-label="Filtrar registros"><option value="">Tudo</option>${S.medidas.length?`<option value="${SO_MEDIDA}"${filtro===SO_MEDIDA?' selected':''}>Só peso e medidas</option>`:''}${S.corridas.length?`<option value="${SO_CORRIDA}"${filtro===SO_CORRIDA?' selected':''}>Só corridas</option>`:''}${S.forcas.length?`<option value="${SO_FORCA}"${filtro===SO_FORCA?' selected':''}>Só sessões de força do Garmin</option>`:''}${[...new Set(S.atividades.map(esporteDe))].sort((a,b)=>a.localeCompare(b,'pt')).map(n=>`<option value="${esc(SO_ATIV+n)}"${filtro===SO_ATIV+n?' selected':''}>Só ${esc(n)}</option>`).join('')}${nomes.map(n=>`<option${n===filtro?' selected':''}>${esc(n)}</option>`).join('')}</select>`+
+   (itens.length?'':'<p class="empty">Os registros de hoje estão acima. Os de outros dias aparecem aqui.</p>')+
+   [...dias].map(([d,l])=>`<p class="date">${d===h?'Hoje, '+diaDe(d).toLowerCase():diaDe(d)+', '+dataBR(d)}</p><div class="card linhas">${l.map(linhaHist).join('')}</div>`).join('')+(itens.length>verReg?`<button data-a="maisreg" style="width:100%;margin-top:8px">Mostrar mais antigos (${itens.length-verReg})</button>`:'')
+  :`<p class="empty">Nada registrado ainda.${alvo?'':' Comece pelo treino de hoje, um cardio ou o seu peso.'}</p>`);
 }
 const numero=t=>{const m=/^\s*(\d+(?:[.,]\d+)?)\s*(?:kg)?\s*$/i.exec(t||'');return m?+m[1].replace(',','.'):null};
 const br=n=>n.toLocaleString('pt-BR',{maximumFractionDigits:2});
@@ -1920,7 +1959,7 @@ const acoes={
     /* com "Todos" ligado, o primeiro toque isola o tipo; os seguintes somam ou tiram */
     evoT=!v?[]:evoT.includes(v)?evoT.filter(x=>x!==v):[...evoT,v];render();
     [...document.querySelectorAll('.chips button')].find(b=>b.dataset.v===v)?.focus({preventScroll:true})},per:escolhePeriodo,reg:v=>{const e=S.exercicios.find(x=>x.id===v);editaReg(null,{...e,nome:nomeHoje(e)})},troca:editaTroca,egui:editaGuia,gsync:sincGarmin,menu,
-  fecha:()=>$('#dlg').close(),maissono:()=>{const n=verSono;verSono+=60;render();document.querySelectorAll('#m tbody tr')[n]?.scrollIntoView({block:'center'})},maisreg:()=>{const n=verReg;verReg+=30;render();document.querySelectorAll('#m .card.log button')[n]?.focus({preventScroll:true})},
+  fecha:()=>$('#dlg').close(),maissono:()=>{const n=verSono;verSono+=60;render();document.querySelectorAll('#m tbody tr')[n]?.scrollIntoView({block:'center'})},maisreg:()=>{const n=verReg;verReg+=30;render();document.querySelectorAll('#m .date~.linhas button')[n]?.focus({preventScroll:true})},
   xls:()=>{$('#dlg').close();excel()},
   bkp:()=>{$('#dlg').close();baixa(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),`backup-treino-${hoje()}.json`)},
   rest:()=>{$('#dlg').close();$('#file').click()},

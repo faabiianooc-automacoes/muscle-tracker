@@ -41,9 +41,13 @@ O cartão no alto da aba Semana cruza sono, peso, cargas e cardio e diz o que fa
 
 A semana leve vem sempre antes e nada a contradiz. Quando a análise segura a carga, o cartão do exercício e o formulário trocam "Aumente a carga" por "Segure a carga". Testes: `node --test scripts/analise.test.mjs`
 
+## Aba Registro
+
+A aba Registro abre com o dia de hoje: os exercícios da ficha, com o que já foi anotado e o que falta, e depois cardio, peso e medidas. Abaixo ficam os dias anteriores, e tocar numa linha abre a correção. O treinador que abre a ficha de um aluno vê só o histórico.
+
 ## Peso e medidas
 
-Peso, % de gordura e taxa basal (Novo peso) e as medidas com fita, em cm, de cintura, peito, braço, coxa e quadril (Novas medidas) são registrados em Registro ou em Evolução, Corpo. Cada dia guarda um registro, com os dois grupos juntos, e basta preencher um campo. Ficam em `usuarios/{uid}/medidas`, que só a própria pessoa lê: o treinador vinculado não vê. Testes: `node --test scripts/medidas.test.mjs`
+Peso, % de gordura e taxa basal (Peso) e as medidas com fita, em cm, de cintura, peito, braço, coxa e quadril (Medidas) são registrados em Registro ou em Evolução, Corpo. Cada dia guarda um registro, com os dois grupos juntos, e basta preencher um campo. Ficam em `usuarios/{uid}/medidas`, que só a própria pessoa lê: o treinador vinculado não vê. Testes: `node --test scripts/medidas.test.mjs`
 
 ## Sincronização com o Garmin
 
