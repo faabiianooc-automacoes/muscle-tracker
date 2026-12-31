@@ -1,5 +1,7 @@
 # muscle-tracker
 
+Código do **ERGUE**, app de treino. Slogan: *Sua evolução em movimento*. O nome e o slogan ficam em `MARCA` e `SLOGAN` (index.html), no `title`, no `apple-mobile-web-app-title` e no manifest. Os títulos usam a fonte Archivo (licença OFL), recortada em `titulos.woff2`.
+
 ## Contas, alunos e treinadores
 
 - Qualquer pessoa entra com a conta Google, autoriza o uso dos dados e cria a ficha (modelo geral, em branco ou à espera do treinador).

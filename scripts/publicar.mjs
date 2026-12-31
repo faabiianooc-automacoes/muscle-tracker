@@ -7,7 +7,7 @@ import { gzipSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import { chama, tokenGoogle } from './garmin-sync.mjs';
 
-const ARQUIVOS = ['index.html', 'sw.js', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png', 'icone-512.png'];
+const ARQUIVOS = ['index.html', 'sw.js', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png', 'icone-512.png', 'titulos.woff2'];
 const le = f => readFileSync(new URL('../' + f, import.meta.url));
 
 export async function publicaRegras(projeto, pede) {
