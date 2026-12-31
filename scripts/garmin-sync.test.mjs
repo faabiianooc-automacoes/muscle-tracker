@@ -3,15 +3,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
-import { banco, registro, escolhe, sincroniza, tokenGarmin, tokenGoogle } from './garmin-sync.mjs';
+import { banco, noite, noites, registro, escolhe, sincroniza, tokenGarmin, tokenGoogle } from './garmin-sync.mjs';
 
 const ativ = (id, o = {}) => ({ activityId: id, activityName: 'Corrida leve', activityType: { typeKey: 'running' }, startTimeLocal: '2026-12-27 06:40:11', distance: 8012.4, duration: 2900.7, movingDuration: 2850.2, averageHR: 148, maxHR: 171, ...o });
 const semPausa = () => {};
 const real = globalThis.fetch;
-function garmin(t, lista, vistos = []) {
+const dorme = (d, o = {}) => ({ calendarDate: d, sleepTimeSeconds: 27000, deepSleepSeconds: 5400, lightSleepSeconds: 15000, remSleepSeconds: 6600, awakeSleepSeconds: 0, sleepStartTimestampLocal: d + 'T00:12:00.0', sleepEndTimestampLocal: d + 'T07:42:00.0', sleepScores: { overall: { value: 81 } }, ...o });
+function garmin(t, lista, vistos = [], sono = []) {
   t.mock.method(globalThis, 'fetch', async (url, op) => {
     const u = new URL(url);
     if (u.hostname !== 'personal.connectapi.garmin.com') return real(url, op);
+    if (u.pathname.endsWith('/dailySleepSummariesByDate')) {
+      const [de, ate] = ['startDate', 'endDate'].map(k => u.searchParams.get(k));
+      assert.ok((Date.parse(ate) - Date.parse(de)) / 864e5 <= 30, 'mais de 31 dias por pedido');
+      return Response.json(sono.filter(n => n.calendarDate >= de && n.calendarDate <= ate));
+    }
     vistos.push({ u, op });
     if (u.pathname.endsWith('/token')) return new Response('jwt\n');
     const i = +u.searchParams.get('start');
@@ -90,6 +96,21 @@ test('assina o pedido de token do Google', async t => {
   assert.equal(await tokenGoogle({ client_email: 'a@b', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) }), 'ok');
 });
 
+test('converte a noite; horário em texto ou em milissegundos, campos ausentes e noite sem sono', () => {
+  const { id, ...n } = noite(dorme('2026-12-29'));
+  assert.deepEqual([id, n], ['2026-12-29', { data: '2026-12-29', tipo: 'sono', origem: 'garmin', tempoS: 27000, profundoS: 5400, leveS: 15000, remS: 6600, acordadoS: 0, nota: 81, inicio: '00:12', fim: '07:42' }]);
+  assert.equal(noite(dorme('2026-12-29', { sleepStartTimestampLocal: Date.UTC(2026, 11, 28, 23, 5) })).inicio, '23:05');
+  assert.deepEqual(noite({ calendarDate: '2026-12-29', sleepTimeSeconds: 100 }), { id: '2026-12-29', data: '2026-12-29', tipo: 'sono', origem: 'garmin', tempoS: 100 });
+  assert.equal(noite({ calendarDate: '2026-12-29', sleepTimeSeconds: null }), null);
+  assert.throws(() => noite({ sleepTimeSeconds: 100 }), /Falta: calendarDate/);
+});
+test('pede o sono em blocos de 31 dias, sem pular nem repetir', async t => {
+  const todos = Array.from({ length: 100 }, (_, i) => dorme(new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10)));
+  garmin(t, [], [], todos);
+  const l = await noites('t', '2026-01-01', '2026-04-10', semPausa);
+  assert.deepEqual(l.map(n => n.calendarDate), todos.map(n => n.calendarDate));
+});
+
 const host = process.env.FIRESTORE_EMULATOR_HOST;
 test('sincroniza no Firestore, sem trazer de volta nem sobrescrever', { skip: !host && 'sem emulador' }, async t => {
   const projeto = 'demo-' + Date.now(), base = 'http://' + host, db = banco(projeto, 'owner', base);
@@ -97,8 +118,9 @@ test('sincroniza no Firestore, sem trazer de volta nem sobrescrever', { skip: !h
   await assert.rejects(db.usuario(), /Nenhuma conta/);
   await doc('supino', 'PATCH', { ex: { stringValue: 'Supino' }, data: { stringValue: '2026-12-20' }, reps: { arrayValue: {} } });
   const lista = [ativ(1), ativ(2, { activityType: { typeKey: 'strength_training' } }), ativ(3, { distance: 5000 })];
-  const vistos = garmin(t, lista), roda = () => sincroniza({ chave: 'k', db, hoje: '2026-12-29', pausa: semPausa });
-  assert.deepEqual(await roda(), { atividades: 3, corridas: 2, forca: 1, outras: 0, novas: 3, repetidas: 0 });
+  const sono = [dorme('2025-12-29'), dorme('2026-12-28'), dorme('2026-12-29', { sleepTimeSeconds: null })];
+  const vistos = garmin(t, lista, [], sono), roda = () => sincroniza({ chave: 'k', db, hoje: '2026-12-29', pausa: semPausa });
+  assert.deepEqual(await roda(), { atividades: 3, corridas: 2, forca: 1, outras: 0, novas: 3, repetidas: 0, noites: 2, noitesNovas: 2 });
   assert.equal(vistos[1].u.searchParams.get('startDate'), '2025-12-29');
   const { id, ...esperado } = registro(lista[0]);
   const lido = (await db.registros('u1', '2026-01-01')).find(r => r.id === id);
@@ -115,8 +137,16 @@ test('sincroniza no Firestore, sem trazer de volta nem sobrescrever', { skip: !h
   await real(`${base}/v1/projects/${projeto}/databases/(default)/documents/usuarios/a0`, { method: 'PATCH', headers: { Authorization: 'Bearer owner' }, body: JSON.stringify({ fields: { nome: { stringValue: 'Ana' } } }) });
   assert.equal(await db.usuario(), 'u1');
   assert.equal((await roda()).novas, 0);
+  /* sono: a noite corrigida e a nova são gravadas; o que não mudou, não; o estado das atividades continua */
+  sono[1].sleepTimeSeconds = 28800; sono[2].sleepTimeSeconds = 25000;
+  const r2 = await roda();
+  assert.deepEqual([r2.noites, r2.noitesNovas, r2.novas], [2, 2, 0]);
+  assert.equal((await roda()).noitesNovas, 0);
+  assert.deepEqual((await db.registros('u1', '2026-01-01', 'sono')).map(n => [n.id, n.tempoS]), [['2026-12-28', 28800], ['2026-12-29', 25000]]);
+  const est = await db.estado('u1');
+  assert.deepEqual([est.sonoAte, est.ultima, est.ids.length], ['2026-12-29', '2026-12-29', 4]);
   /* estado gravado antes de existir a força: relê os 12 meses e a apagada continua fora */
-  await db.grava('u1', [], { ids: ['garmin-1', 'garmin-3', 'garmin-4'], ultima: '2026-12-29' });
+  await db.grava('u1', [], { ids: ['garmin-1', 'garmin-3', 'garmin-4'], ultima: '2026-12-29', versao: 2 });
   await doc('garmin-2', 'DELETE');
   assert.equal((await roda()).novas, 1);
   assert.equal(vistos.at(-1).u.searchParams.get('startDate'), '2025-12-29');

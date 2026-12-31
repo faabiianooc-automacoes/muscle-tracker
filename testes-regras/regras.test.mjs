@@ -112,3 +112,15 @@ test('peso e medidas são só da própria pessoa, nem o treinador vê', async ()
   for (const ruim of [vazia, { ...m, peso: '82' }, { ...m, peso: 900 }, { ...m, data: '2026-12-29' }, { ...m, outro: 1 }]) await assertFails(setDoc(ref(de('ana')), ruim));
   await assertSucceeds(deleteDoc(ref(de('ana'))));
 });
+test('sono é só da própria pessoa, e só a sincronização grava', async () => {
+  const n = { data: '2026-12-30', tipo: 'sono', tempoS: 27000 }, ref = (db, id = '2026-12-30') => doc(db, 'usuarios/ana/sono', id);
+  await semRegras(async db => { await setDoc(doc(db, 'vinculos/tina_ana'), vinculo('tina', 'ana')); await setDoc(ref(db), n); });
+  await assertSucceeds(getDocs(collection(de('ana'), 'usuarios/ana/sono')));
+  await assertFails(setDoc(ref(de('ana'), '2026-12-29'), n));
+  for (const u of ['tina', 'beto']) {
+    await assertFails(getDoc(ref(de(u))));
+    await assertFails(getDocs(collection(de(u), 'usuarios/ana/sono')));
+    await assertFails(deleteDoc(ref(de(u))));
+  }
+  await assertSucceeds(deleteDoc(ref(de('ana'))));
+});

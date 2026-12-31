@@ -1,4 +1,4 @@
-/* Copia as atividades do Garmin Connect para o Firestore do app.
+/* Copia as atividades e o sono do Garmin Connect para o Firestore do app.
    Roda no GitHub Actions. O repositório é público, e os logs também: nunca imprima chaves,
    respostas das APIs nem dados das atividades. Só contagens e nomes de campos. */
 import { createSign } from 'node:crypto';
@@ -43,6 +43,36 @@ export async function atividades(token, desde, ate, pausa) {
     if (!lista.length || todas.size === antes) return [...todas.values()];
     start += lista.length;
   }
+}
+
+/* Sono: o Garmin devolve no máximo 31 dias por pedido. */
+export async function noites(token, desde, ate, pausa) {
+  const todas = [];
+  for (let de = desde; de <= ate; de = menosDias(de, -31)) {
+    const fim = menosDias(de, -30), q = new URLSearchParams({ startDate: de, endDate: fim < ate ? fim : ate });
+    const r = await chama('Garmin (sono)', `${GARMIN}/sleep-service/sleep/dailySleepSummariesByDate?${q}`,
+      { headers: { Accept: 'application/json', Authorization: 'Bearer ' + token } }, pausa);
+    const txt = await r.text(), lista = txt ? JSON.parse(txt) : [];
+    if (!Array.isArray(lista)) throw new Error('Garmin (sono): a resposta não é uma lista. Campos: ' + Object.keys(lista ?? {}).join(', '));
+    todas.push(...lista);
+  }
+  return todas;
+}
+/* O horário local vem como data em texto ou em milissegundos já deslocados para o fuso da pessoa. */
+const horaLocal = v => {
+  const m = /^\d{4}-\d\d-\d\d[T ](\d\d:\d\d)/.exec(v ?? '');
+  if (m) return m[1];
+  return /^\d{12,13}$/.test(String(v)) ? new Date(+v).toISOString().slice(11, 16) : null;
+};
+/* Devolve a noite no formato do app, com o dia em que a pessoa acordou, ou null se não houve sono medido. */
+export function noite(s) {
+  if (!inteiro(s.sleepTimeSeconds)) return null;
+  if (!/^\d{4}-\d\d-\d\d$/.test(s.calendarDate ?? '')) throw new Error('O Garmin mudou o formato do sono. Falta: calendarDate. Campos recebidos: ' + Object.keys(s).join(', '));
+  const seg = v => Number.isFinite(v) && v >= 0 ? Math.round(v) : null, nota = s.sleepScores?.overall?.value;
+  const n = { id: s.calendarDate, data: s.calendarDate, tipo: 'sono', origem: 'garmin', tempoS: inteiro(s.sleepTimeSeconds),
+    profundoS: seg(s.deepSleepSeconds), leveS: seg(s.lightSleepSeconds), remS: seg(s.remSleepSeconds), acordadoS: seg(s.awakeSleepSeconds),
+    nota: inteiro(nota), inicio: horaLocal(s.sleepStartTimestampLocal), fim: horaLocal(s.sleepEndTimestampLocal) };
+  return Object.fromEntries(Object.entries(n).filter(([, v]) => v !== null));
 }
 
 /* Devolve o registro no formato do app, ou null se a atividade não tem tempo.
@@ -136,19 +166,27 @@ export function banco(projeto, token, base = 'https://firestore.googleapis.com')
       try { return objeto(await (await pede('(estado)', `/usuarios/${uid}/sync/garmin`)).json()); }
       catch (e) { if (e.status === 404) return null; throw e; }
     },
-    async registros(uid, desde) {
-      const l = await (await pede('(registros)', `/usuarios/${uid}:runQuery`, { structuredQuery: {
-        from: [{ collectionId: 'registros' }],
+    async registros(uid, desde, colecao = 'registros') {
+      const l = await (await pede(`(${colecao})`, `/usuarios/${uid}:runQuery`, { structuredQuery: {
+        from: [{ collectionId: colecao }],
         where: { fieldFilter: { field: { fieldPath: 'data' }, op: 'GREATER_THAN_OR_EQUAL', value: { stringValue: desde } } },
       } })).json();
       return l.filter(x => x.document).map(x => objeto(x.document));
+    },
+    /* O sono pode ser corrigido pelo Garmin depois: a noite é regravada. O estado só muda no campo sonoAte. */
+    async gravaSono(uid, noites, sonoAte) {
+      const nome = c => `${raiz}/usuarios/${uid}/${c}`;
+      await pede('(sono)', ':commit', { writes: [
+        ...noites.map(({ id, ...r }) => ({ update: { name: nome('sono/' + id), fields: campos(r) } })),
+        { update: { name: nome('sync/garmin'), fields: campos({ sonoAte }) }, updateMask: { fieldPaths: ['sonoAte'] } },
+      ] });
     },
     /* Atividades e estado vão juntos: ou grava tudo, ou nada. */
     async grava(uid, novas, estado) {
       const nome = c => `${raiz}/usuarios/${uid}/${c}`;
       await pede('(gravação)', ':commit', { writes: [
         ...novas.map(({ id, ...r }) => ({ update: { name: nome('registros/' + id), fields: campos(r) }, currentDocument: { exists: false } })),
-        { update: { name: nome('sync/garmin'), fields: campos(estado) } },
+        { update: { name: nome('sync/garmin'), fields: campos(estado) }, updateMask: { fieldPaths: Object.keys(estado) } },
       ] });
     },
   };
@@ -159,9 +197,10 @@ const VERSAO = 3;
 export async function sincroniza({ chave, db, uid, desde, hoje, pausa }) {
   uid ||= await db.usuario();
   const estado = await db.estado(uid), importadas = estado?.ids ?? [];
+  const token = await tokenGarmin(chave, pausa), pedido = desde;
   desde ||= estado?.ultima && estado.versao === VERSAO ? menosDias(estado.ultima, 14) : menosDias(hoje, 365);
   /* O fuso do Fabiano pode estar um dia atrás ou à frente do UTC. */
-  const lista = await atividades(await tokenGarmin(chave, pausa), desde, menosDias(hoje, -1), pausa);
+  const lista = await atividades(token, desde, menosDias(hoje, -1), pausa);
   const lidas = lista.map(registro).filter(Boolean).sort((a, b) => a.data < b.data ? -1 : 1);
   const { novas, repetidas } = escolhe(lidas, await db.registros(uid, desde), importadas);
   for (let i = 0; i === 0 || i < novas.length; i += 400) {
@@ -169,7 +208,15 @@ export async function sincroniza({ chave, db, uid, desde, hoje, pausa }) {
     importadas.push(...lote.map(r => r.id));
     await db.grava(uid, lote, { ids: importadas, ultima: hoje, versao: VERSAO });
   }
-  return { atividades: lista.length, corridas: lidas.filter(r => r.tipo === 'corrida').length, forca: lidas.filter(r => r.tipo === 'forca').length, outras: lidas.filter(r => r.tipo === 'atividade').length, novas: novas.length, repetidas };
+  /* O sono vem depois: se falhar, as atividades já estão gravadas, e o próximo pedido recomeça de onde parou. */
+  const deSono = pedido || (estado?.sonoAte ? menosDias(estado.sonoAte, 14) : menosDias(hoje, 365));
+  const lidasSono = await noites(token, deSono, menosDias(hoje, -1), pausa), dormidas = new Map(lidasSono.map(noite).filter(Boolean).map(n => [n.id, n]));
+  if (lidasSono.length && !dormidas.size) console.log('::warning::O Garmin respondeu sem tempo de sono. Campos recebidos: ' + Object.keys(lidasSono[0]).join(', '));
+  const igual = o => JSON.stringify(Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1));
+  const noApp = new Map((await db.registros(uid, deSono, 'sono')).map(n => [n.id, igual(n)]));
+  const mudou = [...dormidas.values()].filter(n => noApp.get(n.id) !== igual(n));
+  for (let i = 0; i === 0 || i < mudou.length; i += 400) await db.gravaSono(uid, mudou.slice(i, i + 400), i + 400 >= mudou.length ? hoje : estado?.sonoAte ?? null);
+  return { noites: dormidas.size, noitesNovas: mudou.length, atividades: lista.length, corridas: lidas.filter(r => r.tipo === 'corrida').length, forca: lidas.filter(r => r.tipo === 'forca').length, outras: lidas.filter(r => r.tipo === 'atividade').length, novas: novas.length, repetidas };
 }
 
 async function principal() {
@@ -181,7 +228,7 @@ async function principal() {
   if (desde && !/^\d{4}-\d\d-\d\d$/.test(desde)) throw new Error('A data inicial precisa ser AAAA-MM-DD.');
   const db = banco(conta.project_id, await tokenGoogle(conta));
   const r = await sincroniza({ chave: chave.trim(), db, uid: uid?.trim(), desde, hoje: new Date().toISOString().slice(0, 10) });
-  console.log(`Atividades lidas: ${r.atividades}. Corridas: ${r.corridas}. Força: ${r.forca}. Outras: ${r.outras}. Novas no app: ${r.novas}. Já digitadas à mão: ${r.repetidas}.`);
+  console.log(`Atividades lidas: ${r.atividades}. Corridas: ${r.corridas}. Força: ${r.forca}. Outras: ${r.outras}. Novas no app: ${r.novas}. Já digitadas à mão: ${r.repetidas}. Noites de sono: ${r.noites}. Novas ou corrigidas: ${r.noitesNovas}.`);
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href)
   principal().catch(e => { console.error('::error::' + e.message); process.exitCode = 1; });
