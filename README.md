@@ -26,6 +26,21 @@ O workflow [Relatório do piloto](.github/workflows/piloto.yml) roda à mão e m
 
 Testes: `node --test scripts/semana-leve.test.mjs`
 
+## Análise da semana
+
+O cartão no alto da aba Semana cruza sono, peso, cargas e cardio e diz o que fazer, com no máximo três recomendações. Usa só os dados que a pessoa tem, não grava nada e não aparece para o treinador.
+
+| Sinal | Quando aparece |
+| --- | --- |
+| Noite ruim | Menos de 5 h, menos de 6 h e 30 min abaixo do normal, ou nota abaixo de 60 e 8 pontos abaixo do normal. Com treino de força previsto, segura a carga no dia; só com corrida, pede corrida leve. |
+| Sono da semana | Com 4 noites ou mais em 7 dias: média abaixo de 6h30, 45 min abaixo do normal ou nota 8 pontos abaixo. O normal são os 28 dias anteriores, com 10 noites ou mais. |
+| Sono da semana e exercício em queda | Segura todas as cargas. |
+| Peso | Queda de mais de 1% por semana, com 3 medidas ou mais em 28 dias e 10 dias entre a primeira e a última. |
+| Corrida longa | Mais de 10% e 1 km acima da maior dos 30 dias anteriores ([estudo com 5.200 corredores](https://pmc.ncbi.nlm.nih.gov/articles/PMC12421110)). |
+| Volume de cardio | 50% e 45 min acima do normal, só se o sono ou o desempenho também pioraram. |
+
+A semana leve vem sempre antes e nada a contradiz. Quando a análise segura a carga, o cartão do exercício e o formulário trocam "Aumente a carga" por "Segure a carga". Testes: `node --test scripts/analise.test.mjs`
+
 ## Peso e medidas
 
 Peso, % de gordura e taxa basal são registrados em Registro (Novo peso) ou em Evolução, Corpo. Cada dia guarda uma medida, e basta preencher uma das três. Ficam em `usuarios/{uid}/medidas`, que só a própria pessoa lê: o treinador vinculado não vê. Testes: `node --test scripts/medidas.test.mjs`
