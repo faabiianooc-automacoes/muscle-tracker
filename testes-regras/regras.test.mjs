@@ -96,3 +96,19 @@ test('modelos são só do treinador que os guardou', async () => {
   await assertSucceeds(setDoc(doc(de('tina'), 'usuarios/tina/modelos/m1'), { nome: 'A', criado: '2026-12-30', ficha: ficha() }));
   await assertFails(getDocs(collection(de('ana'), 'usuarios/tina/modelos')));
 });
+test('peso e medidas são só da própria pessoa, nem o treinador vê', async () => {
+  const m = { id: '2026-12-30', data: '2026-12-30', tipo: 'medida', peso: 82.4, gordura: 18, basal: 1850, obs: '' }, ref = (db, id = m.id) => doc(db, 'usuarios/ana/medidas', id);
+  await semRegras(db => setDoc(doc(db, 'vinculos/tina_ana'), vinculo('tina', 'ana')));
+  await assertSucceeds(setDoc(ref(de('ana')), m));
+  const { gordura, basal, ...soPeso } = m;
+  await assertSucceeds(setDoc(ref(de('ana')), soPeso));
+  await assertSucceeds(getDocs(collection(de('ana'), 'usuarios/ana/medidas')));
+  for (const u of ['tina', 'beto']) {
+    await assertFails(getDoc(ref(de(u))));
+    await assertFails(getDocs(collection(de(u), 'usuarios/ana/medidas')));
+    await assertFails(setDoc(ref(de(u)), m));
+  }
+  const { peso, ...vazia } = soPeso;
+  for (const ruim of [vazia, { ...m, peso: '82' }, { ...m, peso: 900 }, { ...m, data: '2026-12-29' }, { ...m, outro: 1 }]) await assertFails(setDoc(ref(de('ana')), ruim));
+  await assertSucceeds(deleteDoc(ref(de('ana'))));
+});

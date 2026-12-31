@@ -26,6 +26,10 @@ O workflow [Relatório do piloto](.github/workflows/piloto.yml) roda à mão e m
 
 Testes: `node --test scripts/semana-leve.test.mjs`
 
+## Peso e medidas
+
+Peso, % de gordura e taxa basal são registrados em Registro (Novo peso) ou em Evolução, Corpo. Cada dia guarda uma medida, e basta preencher uma das três. Ficam em `usuarios/{uid}/medidas`, que só a própria pessoa lê: o treinador vinculado não vê. Testes: `node --test scripts/medidas.test.mjs`
+
 ## Sincronização com o Garmin
 
 O workflow [Sincronizar Garmin](.github/workflows/garmin.yml) roda a cada 3 horas e copia todas as atividades do Garmin Connect para o app. Na primeira vez, traz os últimos 12 meses.
