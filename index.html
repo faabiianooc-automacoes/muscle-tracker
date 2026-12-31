@@ -149,7 +149,7 @@ small{font-size:.84rem;font-weight:400;color:var(--mut)}.op small,.menu small{di
 .login p{color:var(--mut);margin:10px 0 22px}
 .login button{width:100%}
 .login p.err{color:var(--bad)}
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:10px 0 14px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:10px 0 14px}.seg.tres{grid-template-columns:repeat(3,1fr)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px}
 .chips button{display:flex;align-items:center;gap:7px;border-radius:22px;padding:8px 14px;white-space:normal;text-align:left}
 .chips i{width:10px;height:10px;border-radius:3px;flex:none}
@@ -237,20 +237,21 @@ let S=copia(PADRAO), aba='semana', dia=diaDe(hoje()), filtro='', evoEx='', evoM=
 function aviso(t){const a=$('#alert');a.hidden=!t;a.firstElementChild.textContent=t||''}
 
 /* ---------- nuvem ---------- */
-let A,F,auth,db,refFicha,colRegs,colMeds,conta=null,pronto=false,migrou=false,adiado=false,sair_=[];
+let A,F,auth,db,refFicha,colRegs,colMeds,colSono,conta=null,pronto=false,migrou=false,adiado=false,sair_=[];
 /* perfil da conta, vínculos (t: meus alunos, a: meu treinador) e, no caso do treinador, o aluno aberto */
 let perfil=null,perfilVelho=null,perfilOk=false,legado=false,contaOuve_=[],vinc={t:[],a:[]},alvo=null;
-let nuvem={ficha:null,regs:null,meds:{}},conf={},pend={};
+let nuvem={ficha:null,regs:null,meds:{},sono:{}},conf={},pend={};
 const est=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])):v);
 const fichaDe=o=>copia({titulo:o.titulo,subtitulo:o.subtitulo,dias:o.dias,exercicios:o.exercicios,guia:o.guia});
 /* cargas, corridas e, do Garmin, sessões de força e outras atividades dividem a coleção "registros" na nuvem; o campo tipo separa */
 function juntaNuvem(n=nuvem){
   const t=Object.values(copia(n.regs)).sort((a,b)=>a.id<b.id?-1:1);
   const so=k=>t.filter(r=>r.tipo===k&&/^\d{4}-\d\d-\d\d$/.test(r.data));
-  return {...copia(n.ficha),registros:t.filter(r=>!['corrida','forca','atividade'].includes(r.tipo)),corridas:so('corrida'),forcas:so('forca'),atividades:so('atividade'),medidas:Object.values(copia(n.meds||{})).sort((a,b)=>a.id<b.id?-1:1)};
+  return {...copia(n.ficha),registros:t.filter(r=>!['corrida','forca','atividade'].includes(r.tipo)),corridas:so('corrida'),forcas:so('forca'),atividades:so('atividade'),medidas:Object.values(copia(n.meds||{})).sort((a,b)=>a.id<b.id?-1:1),sono:Object.values(copia(n.sono||{})).filter(x=>x.tempoS>0).sort((a,b)=>a.data<b.data?-1:1)};
 }
 const lancados=o=>[...o.registros,...(o.corridas||[]),...(o.forcas||[]),...(o.atividades||[])];
 /* peso, gordura e taxa basal ficam em coleção própria, que o treinador não lê; o id é a data, uma medida por dia */
+/* o sono só é gravado pela sincronização do Garmin: o app lê e mostra, então fica fora de difere e envia */
 const comMedidas=o=>[...lancados(o),...(o.medidas||[])], ehMedida=id=>/^\d{4}-\d\d-\d\d$/.test(id);
 function difere(a,b){
   const fa=fichaDe(a),fb=fichaDe(b),ra=new Map(comMedidas(a).map(r=>[r.id,est(r)])),ids=new Set(comMedidas(b).map(r=>r.id));
@@ -299,8 +300,8 @@ function conecta(u){
 }
 /* liga a ficha e os registros de uma conta: a própria ou, para o treinador, a do aluno aberto */
 function abreDados(id){
-  const u=conta;sair_.forEach(f=>f());nuvem={ficha:null,regs:null,meds:{}};conf={};pend={};
-  refFicha=F.doc(db,'usuarios',id,'ficha','atual');colRegs=F.collection(db,'usuarios',id,'registros');colMeds=F.collection(db,'usuarios',id,'medidas');
+  const u=conta;sair_.forEach(f=>f());nuvem={ficha:null,regs:null,meds:{},sono:{}};conf={};pend={};
+  refFicha=F.doc(db,'usuarios',id,'ficha','atual');colRegs=F.collection(db,'usuarios',id,'registros');colMeds=F.collection(db,'usuarios',id,'medidas');colSono=F.collection(db,'usuarios',id,'sono');
   const falha=e=>{console.error(e);sair_.forEach(f=>f());const c=e.code||'erro';
     if(alvo){voltaAlunos();toast(c==='permission-denied'?'O vínculo com este aluno foi desfeito.':'Não foi possível abrir este aluno. Tente de novo.',null,6000);return}
    
@@ -309,7 +310,7 @@ function abreDados(id){
   sair_=[F.onSnapshot(refFicha,op,s=>{if(s.exists())nuvem.ficha=s.data();conf.f=conf.f||!s.metadata.fromCache;pend.f=s.metadata.hasPendingWrites;chegou()},falha),
     F.onSnapshot(colRegs,op,q=>{nuvem.regs=Object.fromEntries(q.docs.map(d=>[d.id,{...d.data(),id:d.id}]));conf.r=conf.r||!q.metadata.fromCache;pend.r=q.metadata.hasPendingWrites;chegou()},falha)];
   /* sem as medidas o resto do app continua funcionando */
-  if(!alvo)sair_.push(F.onSnapshot(colMeds,op,q=>{nuvem.meds=Object.fromEntries(q.docs.map(d=>[d.id,{...d.data(),id:d.id}]));pend.m=q.metadata.hasPendingWrites;chegou()},e=>console.warn(e)));
+  if(!alvo)sair_.push(F.onSnapshot(colSono,q=>{nuvem.sono=Object.fromEntries(q.docs.map(d=>[d.id,{...d.data(),id:d.id}]));chegou()},e=>console.warn(e)),F.onSnapshot(colMeds,op,q=>{nuvem.meds=Object.fromEntries(q.docs.map(d=>[d.id,{...d.data(),id:d.id}]));pend.m=q.metadata.hasPendingWrites;chegou()},e=>console.warn(e)));
 }
 const situacao=()=>aviso((pend.f||pend.r||pend.m)&&!navigator.onLine?'Sem internet. As alterações estão guardadas neste aparelho e serão enviadas quando a conexão voltar.':'');
 function chegou(){
@@ -622,13 +623,15 @@ function tiposEvo(){
 const marcados=tp=>{const l=tp.filter(t=>evoT.includes(t.id));return l.length?l:tp};
 const textoPer=()=>evoP.de?(evoP.de===evoP.ate?dataBR(evoP.de):`${dataBR(evoP.de)} a ${dataBR(evoP.ate)}`):PERIODOS.find(x=>x[0]===evoP.n)[1];
 const comCorpo=()=>!alvo&&!legado;
-const abasEvo=()=>`<div class="top"><h2>Evolução</h2></div>${comCorpo()?`<div class="seg" role="group" aria-label="O que ver">${[['treinos','Treinos'],['corpo','Corpo']].map(x=>`<button data-a="evov" data-v="${x[0]}" aria-pressed="${evoV===x[0]}">${x[1]}</button>`).join('')}</div>`:''}`;
+/* a aba do sono só aparece para quem sincroniza o Garmin */
+const comSono=()=>comCorpo()&&(S.sono.length>0||souDono());
+const abasEvo=()=>`<div class="top"><h2>Evolução</h2></div>${comCorpo()?`<div class="seg${comSono()?' tres':''}" role="group" aria-label="O que ver">${[['treinos','Treinos'],['corpo','Corpo'],...(comSono()?[['sono','Sono']]:[])].map(x=>`<button data-a="evov" data-v="${x[0]}" aria-pressed="${evoV===x[0]}">${x[1]}</button>`).join('')}</div>`:''}`;
 const botaoPer=()=>`<button class="perb" id="per" data-a="per" aria-label="Período: ${textoPer()}. Mudar"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="13" rx="2"/><path d="M2.5 8h15M6.5 2v3.5M13.5 2v3.5"/></svg>${textoPer()}</button>`;
 const topoEvo=(filtros='')=>{const tp=tiposEvo(),todos=!tp.some(t=>evoT.includes(t.id));
   return `${abasEvo()}<div class="chips" role="group" aria-label="Tipos de treino">${tp.length>1?`<button data-a="evot" data-v="" aria-pressed="${todos}">Todos</button>`:''}${tp.map(t=>`<button data-a="evot" data-v="${esc(t.id)}" aria-pressed="${tp.length===1||evoT.includes(t.id)}"><i style="background:${t.cor}"></i>${esc(t.nome)}</button>`).join('')}</div>
   <div class="filtros">${botaoPer()}${filtros}</div>`};
 function vEvolucao(){
-  desenha=[];if(evoV==='corpo'&&comCorpo())return vEvoCorpo();
+  desenha=[];if(evoV==='corpo'&&comCorpo())return vEvoCorpo();if(evoV==='sono'&&comSono())return vEvoSono();
   const tp=tiposEvo(),l=marcados(tp);
   if(!tp.length)return abasEvo()+'<p class="empty">Registre uma carga ou um cardio e a sua evolução aparece aqui.</p>';
   return l.length===1&&l[0].id==='corrida'?vEvoCorrida():l.length===1&&l[0].id==='forca'&&S.registros.length?vEvoTreino():vEvoTipos(l);
@@ -750,9 +753,27 @@ function vEvoTipos(l){
   <div class="card"><h3>Por tipo</h3><table class="larga"><thead><tr><th scope="col">Tipo</th><th scope="col">Sessões</th><th scope="col">Tempo</th><th scope="col">Km</th></tr></thead><tbody>${[...com].sort((a,b)=>b.itens.length-a.itens.length).map(t=>linhaT(esc(t.nome),t.itens.length,soma(t.itens,'s'),soma(t.itens,'km'))).join('')}${com.length>1?linhaT('<b>Total</b>',tot.length,soma(tot,'s'),soma(tot,'km')):''}</tbody></table>${forca?'<p class="tip">Musculação conta os dias com carga registrada ou sessão de força do Garmin. O tempo vem só do Garmin.</p>':''}</div>
   <div class="card"><table class="larga"><thead><tr><th scope="col">${u.um[0].toUpperCase()+u.um.slice(1)}</th><th scope="col">Sessões</th><th scope="col">Tempo</th><th scope="col">Km</th></tr></thead><tbody>${[...sem].reverse().map(w=>`<tr><td>${u.curto(w.d,1)}${tag(w,mel,pior,['melhor',u.um==='mês'?'mais fraco':'mais fraca'])}</td><td>${w.n}${series.length>1&&w.n?`<small class="tip" style="display:block">${esc(partes(w))}</small>`:''}</td><td>${duracao(w.s)}</td><td>${kmTx(w.km)}</td></tr>`).join('')}</tbody></table></div>`;
 }
+/* ---------- sono, do Garmin ---------- a noite fica no dia em que a pessoa acordou */
+let verSono=30;
+function vEvoSono(){
+  const topo=abasEvo()+`<div class="filtros">${botaoPer()}</div>`,sinc=`<button data-a="gsync" ${gRodando?'disabled':''}>${gRodando?'Sincronizando…':'Sincronizar Garmin'}</button>`;
+  if(!S.sono.length)return topo+`<p class="empty">Suas noites do Garmin aparecem aqui depois da próxima sincronização.</p>${sinc}`;
+  const ns=noPeriodo(S.sono,limites(S.sono));
+  if(!ns.length)return topo+'<p class="empty">Nenhuma noite registrada neste período.</p>';
+  const com=k=>ns.filter(x=>x[k]!=null),media=k=>{const l=com(k);return l.length?l.reduce((a,x)=>a+x[k],0)/l.length:null},u=ns[ns.length-1],notas=com('nota'),mn=media('nota');
+  const mel=ns.reduce((m,x)=>x.tempoS>m.tempoS?x:m),men=ns.reduce((m,x)=>x.tempoS<m.tempoS?x:m),dia_=x=>dataBR(x.data).slice(0,5),ou=v=>v==null?'–':duracao(v);
+  const fases=[['Profundo','profundoS'],['Leve','leveS'],['REM','remS'],['Acordado','acordadoS']].filter(([,k])=>com(k).length);
+  desenha=[()=>linha($('#gsono'),ns.map(x=>({d:x.data,v:x.tempoS,x})),{cor:'var(--act)',fmt:duracao,un:'',rotulo:'Tempo de sono',semUlt:1,passos:[900,1800,3600,7200,10800],dica:p=>duracao(p.v)+(p.x.nota!=null?', nota '+p.x.nota:'')}),
+    ()=>linha($('#gnota'),notas.map(x=>({d:x.data,v:x.nota})),{cor:'var(--act)',fmt:v=>br(v),un:'',rotulo:'Nota do sono',semUlt:1,dica:p=>'nota '+p.v})];
+  return topo+`<dl class="stats"><div><dt>Última noite</dt><dd>${duracao(u.tempoS)}<small>${dia_(u)}${u.nota!=null?', nota '+u.nota:''}</small></dd></div><div><dt>Média</dt><dd>${duracao(media('tempoS'))}<small>${conta_(ns.length,'noite','noites')}</small></dd></div><div><dt>Nota média</dt><dd>${mn==null?'–':Math.round(mn)}<small>de 0 a 100</small></dd></div></dl>
+  <div class="card"><h3>Tempo de sono por noite</h3>${ns.length>1?`<div class="graf" id="gsono"></div><p class="tip">Mais longa: ${duracao(mel.tempoS)} em ${dia_(mel)}. Mais curta: ${duracao(men.tempoS)} em ${dia_(men)}.</p>`:'<p class="tip">Com duas noites registradas, o gráfico aparece aqui.</p>'}</div>
+  ${notas.length>1?'<div class="card"><h3>Nota do sono</h3><div class="graf" id="gnota"></div></div>':''}
+  ${fases.length?`<div class="card"><h3>Média por fase</h3><dl class="stats dois">${fases.map(([n,k])=>`<div><dt>${n}</dt><dd>${duracao(media(k))}</dd></div>`).join('')}</dl><p class="tip">O relógio estima as fases. Use para ver tendências, não como exame.</p></div>`:''}
+  <div class="card"><table class="larga"><thead><tr><th scope="col">Acordou em</th><th scope="col">Sono</th><th scope="col">Horário</th><th scope="col">Nota</th></tr></thead><tbody>${[...ns].reverse().slice(0,verSono).map(x=>`<tr><td>${dataBR(x.data).slice(0,6)+x.data.slice(2,4)}</td><td>${duracao(x.tempoS)}</td><td>${x.inicio&&x.fim?esc(x.inicio+' às '+x.fim):'–'}</td><td>${x.nota??'–'}</td></tr>`).join('')}</tbody></table>${ns.length>verSono?`<button data-a="maissono" style="width:100%;margin-top:8px">Mostrar mais antigas (${ns.length-verSono})</button>`:''}</div>`;
+}
 /* escolha do período: atalhos, ou primeiro e último dia no calendário */
 function escolhePeriodo(){
-  const d=$('#dlg'),corpo=evoV==='corpo'&&comCorpo(),l=corpo?[{itens:S.medidas}]:marcados(tiposEvo()),oq=corpo?'medida':'treino',tem=new Set(l.flatMap(t=>t.itens.map(x=>x.data))),h=hoje(),pri=(corpo?l:tiposEvo()).flatMap(t=>t.itens).reduce((m,x)=>x.data<m?x.data:m,h);
+  const d=$('#dlg'),corpo=evoV==='corpo'&&comCorpo(),sono=evoV==='sono'&&comSono(),l=corpo?[{itens:S.medidas}]:sono?[{itens:S.sono}]:marcados(tiposEvo()),oq=corpo?'medida':sono?'sono registrado':'treino',tem=new Set(l.flatMap(t=>t.itens.map(x=>x.data))),h=hoje(),pri=(corpo||sono?l:tiposEvo()).flatMap(t=>t.itens).reduce((m,x)=>x.data<m?x.data:m,h);
   let {de='',ate=''}=evoP,mes=(ate||h).slice(0,8)+'01';
   const vale=p=>{evoP=p;d.close();render();$('#per')?.focus({preventScroll:true})};
   const pinta=foco=>{
@@ -1258,7 +1279,7 @@ document.addEventListener('visibilitychange',()=>{if(desc){passaDesc();telaAcesa
 const KG=KEY+'-github',REPO='faabiianooc-automacoes/muscle-tracker';
 let gRodando=false;
 const pausa=ms=>new Promise(ok=>setTimeout(ok,ms));
-const doGarmin=()=>Object.values(nuvem.regs||{}).filter(r=>r.origem==='garmin').length;
+const doGarmin=()=>Object.values(nuvem.regs||{}).filter(r=>r.origem==='garmin').length, noitesGarmin=()=>Object.keys(nuvem.sono||{}).length;
 const lidoGit=()=>{try{return localStorage.getItem(KG)}catch(e){return null}};
 async function git(caminho,token,corpo){
   const r=await fetch(`https://api.github.com/repos/${REPO}/actions/${caminho}`,{method:corpo?'POST':'GET',cache:'no-store',
@@ -1277,14 +1298,15 @@ async function sincGarmin(){
   if(gRodando)return;
   if(!navigator.onLine){toast('Sem internet. Tente de novo quando a conexão voltar.');return}
   const token=lidoGit();if(!token){pedeToken();return}
-  const muda_=v=>{gRodando=v;if(aba==='registro'&&!$('#dlg').open)render()},antes=doGarmin();
+  const muda_=v=>{gRodando=v;if((aba==='registro'||aba==='evolucao'&&evoV==='sono')&&!$('#dlg').open)render()},antes=doGarmin(),antesN=noitesGarmin();
   muda_(true);let msg='',fim=null;
   try{
     const {workflow_run_id:id}=await git('workflows/garmin.yml/dispatches',token,{ref:'main'});
     for(let i=0;i<60&&fim?.status!=='completed';i++){await pausa(4000);try{fim=await git('runs/'+id,token)}catch(e){if(e.status)throw e}}
-    if(fim?.status!=='completed')msg='Ainda está sincronizando. As atividades novas aparecem sozinhas.';
+    if(fim?.status!=='completed')msg='Ainda está sincronizando. O que for novo aparece sozinho.';
     else if(fim.conclusion!=='success')msg='A sincronização falhou. Veja o motivo no GitHub, em Actions.';
-    else{for(let i=0;i<6&&doGarmin()<=antes;i++)await pausa(500);const n=doGarmin()-antes;msg=n>0?`${n} ${n===1?'atividade nova':'atividades novas'} do Garmin`:'Nenhuma atividade nova no Garmin'}
+    else{for(let i=0;i<6&&doGarmin()<=antes&&noitesGarmin()<=antesN;i++)await pausa(500);const n=doGarmin()-antes,m=noitesGarmin()-antesN;
+      msg=[n>0&&conta_(n,'atividade nova','atividades novas'),m>0&&conta_(m,'noite de sono','noites de sono')].filter(Boolean).join(' e ');msg=msg?msg+' do Garmin':'Nada novo no Garmin'}
   }catch(e){
     if([401,403,404].includes(e.status)){try{localStorage.removeItem(KG)}catch(x){}
       muda_(false);const m=e.status===401?'O token venceu ou não é válido. Crie outro.':'O token não tem acesso ao muscle-tracker com a permissão Actions. Crie outro.';
@@ -1296,7 +1318,7 @@ async function sincGarmin(){
 /* ---------- conta: consentimento, primeira entrada e exclusão ----------
    perfil fica em usuarios/{uid}. Enquanto as regras novas do Firestore não forem publicadas, a leitura dele é negada
    e o app segue como antes, só com a ficha da própria conta (legado). */
-const CONSENTE=3; /* aumente ao mudar o que a pessoa autoriza: todos confirmam de novo */
+const CONSENTE=4; /* aumente ao mudar o que a pessoa autoriza: todos confirmam de novo */
 const KC=KEY+'-convite',KU=KEY+'-uso';
 const guardado=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const guarda_=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
@@ -1324,9 +1346,9 @@ function marcaUso(tipo){
   F.setDoc(F.doc(db,'uso',conta.uid),{criado:perfil.criado,papel:perfil.treinador?'treinador':'aluno',[tipo]:F.arrayUnion(hoje())},{merge:true}).catch(e=>console.warn(e));
 }
 const EDUCATIVO='O app ajuda a organizar e registrar o treino. Ele não avalia você, não prescreve treino e não substitui um profissional de educação física com registro no CREF.';
-const PRIVACIDADE=`<ul><li><b>O que é guardado:</b> seu nome, sua ficha, cargas, corridas, observações e, se houver, peso, % de gordura, taxa basal, frequência cardíaca e outras atividades.</li>
+const PRIVACIDADE=`<ul><li><b>O que é guardado:</b> seu nome, sua ficha, cargas, corridas, observações e, se houver, peso, % de gordura, taxa basal, sono, frequência cardíaca e outras atividades.</li>
   <li><b>Para quê:</b> mostrar seu treino, sua evolução e os avisos de carga e de recuperação. Os dados não são vendidos nem usados em anúncios.</li>
-  <li><b>Quem vê:</b> você e, só se aceitar um vínculo, o seu treinador. Ele vê a ficha e os registros de treino e pode mudar a ficha. Peso, % de gordura e taxa basal ele não vê. O vínculo pode ser desfeito a qualquer momento.</li>
+  <li><b>Quem vê:</b> você e, só se aceitar um vínculo, o seu treinador. Ele vê a ficha e os registros de treino e pode mudar a ficha. Peso, % de gordura, taxa basal e sono ele não vê. O vínculo pode ser desfeito a qualquer momento.</li>
   <li><b>Medida de uso:</b> as datas em que você abriu o app e registrou um treino, para saber se o app é útil.</li>
   <li><b>Onde:</b> no Firebase, do Google. O responsável pelo app administra o banco de dados.</li>
   <li><b>Seus direitos:</b> em Opções, Conta e privacidade, você baixa tudo ou exclui a conta e os dados. Outros pedidos: fale com quem convidou você para o app.</li></ul>`;
@@ -1340,7 +1362,7 @@ function telaCadastro(){
    <label class="op"><input type="radio" name="papel" value="aluno" required${v0&&!v0.treinador?' checked':''}><span>Para o meu treino<small>Com ou sem treinador</small></span></label>
    <label class="op"><input type="radio" name="papel" value="treinador"${v0?.treinador?' checked':''}><span>Para acompanhar alunos<small>Você também pode registrar o seu treino</small></span></label></fieldset>
   <fieldset><legend>Seus dados</legend>
-   <label class="op"><input type="checkbox" name="aceito" required><span>Autorizo o app a guardar e usar meus dados de treino e de saúde, como cargas, corridas, peso, % de gordura, taxa basal e frequência cardíaca, para mostrar minha evolução e os avisos.</span></label>
+   <label class="op"><input type="checkbox" name="aceito" required><span>Autorizo o app a guardar e usar meus dados de treino e de saúde, como cargas, corridas, peso, % de gordura, taxa basal, sono e frequência cardíaca, para mostrar minha evolução e os avisos.</span></label>
    <label class="op"><input type="checkbox" name="educativo" required><span>Entendi que o app é educativo. Ele não prescreve treino nem substitui um profissional de educação física com registro no CREF.</span></label>
    <label class="op"><input type="checkbox" name="maior" required><span>Tenho 18 anos ou mais.</span></label>
    <details><summary>Como seus dados são usados</summary>${PRIVACIDADE}</details></fieldset>
@@ -1582,7 +1604,7 @@ async function apagaTudo(){
   tela('Excluindo sua conta','Não feche o app.');
   try{
     const refs=[],pega=async q=>(await F.getDocsFromServer(q)).docs.forEach(d=>refs.push(d.ref)),c=(...p)=>F.collection(db,...p);
-    await Promise.all([pega(c('usuarios',eu,'registros')),pega(c('usuarios',eu,'medidas')),pega(c('usuarios',eu,'modelos')),pega(c('usuarios',eu,'sync')),
+    await Promise.all([pega(c('usuarios',eu,'registros')),pega(c('usuarios',eu,'medidas')),pega(c('usuarios',eu,'sono')),pega(c('usuarios',eu,'modelos')),pega(c('usuarios',eu,'sync')),
       pega(F.query(c('convites'),F.where('de','==',eu))),pega(F.query(c('vinculos'),F.where('treinador','==',eu))),pega(F.query(c('vinculos'),F.where('aluno','==',eu)))]);
     refs.push(F.doc(db,'usuarios',eu,'ficha','atual'),F.doc(db,'uso',eu));
     for(let i=0;i<refs.length;i+=400){const b=F.writeBatch(db);refs.slice(i,i+400).forEach(r=>b.delete(r));await b.commit()}
@@ -1761,6 +1783,7 @@ async function excel(){
   add('Registro de cargas',[['Data','Dia','Exercício','Carga',...Array.from({length:n},(_,i)=>`Série ${i+1} reps`),'RIR final','Observações',...(vc?['Carga por série']:[])],...ordenados().reverse().map(r=>[dataBR(r.data),r.dia,r.ex,num(r.carga),...Array.from({length:n},(_,i)=>num(r.reps[i])),num(r.rir),r.obs,...(vc?[r.cargas?r.cargas.map(x=>x||'–').join(' / '):'']:[])])],[12,11,38,10,...Array(n).fill(12),10,40,20]);
   add('Corridas',[['Data','Dia','Distância (km)','Tempo','Pace (min/km)','Esforço','Observações'],...corridasOrd().reverse().map(c=>{const p=paceDe(km(c),seg(c));return [dataBR(c.data),diaDe(c.data),km(c),relogio(seg(c)),p?relogio(p):'',c.esforco||'',c.obs||'']})],[12,11,15,10,14,9,40]);
   if(S.atividades.length)add('Outras atividades',[['Data','Dia','Tipo','Título','Distância (km)','Tempo','FC média','Esforço','Observações'],...corridasOrd(S.atividades).reverse().map(c=>[dataBR(c.data),diaDe(c.data),esporteDe(c),c.titulo||'',km(c)||'',relogio(seg(c)),c.fcMedia||'',c.esforco||'',c.obs||''])],[12,11,24,30,15,10,10,9,40]);
+  if(S.sono.length)add('Sono (Garmin)',[['Acordou em','Dia','Sono (h)','Dormiu','Acordou','Profundo (min)','Leve (min)','REM (min)','Acordado (min)','Nota'],...S.sono.map(x=>{const m=k=>x[k]==null?'':Math.round(x[k]/60);return [dataBR(x.data),diaDe(x.data),+(x.tempoS/3600).toFixed(2),x.inicio||'',x.fim||'',m('profundoS'),m('leveS'),m('remS'),m('acordadoS'),x.nota??'']})],[12,11,10,9,9,14,11,10,14,7]);
   if(S.medidas.length)add('Peso e medidas',[['Data','Dia','Peso (kg)','Gordura (%)','Taxa basal (kcal)','Observações'],...S.medidas.map(m=>[dataBR(m.data),diaDe(m.data),m.peso??'',m.gordura??'',m.basal??'',m.obs||''])],[12,11,10,12,17,40]);
   if(S.forcas.length)add('Sessões de força (Garmin)',[['Data','Dia','Título','Tempo','FC média','Esforço','Observações'],...corridasOrd(S.forcas).reverse().map(c=>[dataBR(c.data),diaDe(c.data),c.titulo||'',relogio(seg(c)),c.fcMedia||'',c.esforco||'',c.obs||''])],[12,11,30,10,10,9,40]);
   baixa(new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`ficha-treino-${hoje()}.xlsx`);
@@ -1775,12 +1798,12 @@ const acoes={
     /* com "Todos" ligado, o primeiro toque isola o tipo; os seguintes somam ou tiram */
     evoT=!v?[]:evoT.includes(v)?evoT.filter(x=>x!==v):[...evoT,v];render();
     [...document.querySelectorAll('.chips button')].find(b=>b.dataset.v===v)?.focus({preventScroll:true})},per:escolhePeriodo,reg:v=>{const e=S.exercicios.find(x=>x.id===v);editaReg(null,{...e,nome:nomeHoje(e)})},troca:editaTroca,egui:editaGuia,gsync:sincGarmin,menu,
-  fecha:()=>$('#dlg').close(),maisreg:()=>{const n=verReg;verReg+=30;render();document.querySelectorAll('#m .card.log button')[n]?.focus({preventScroll:true})},
+  fecha:()=>$('#dlg').close(),maissono:()=>{const n=verSono;verSono+=60;render();document.querySelectorAll('#m tbody tr')[n]?.scrollIntoView({block:'center'})},maisreg:()=>{const n=verReg;verReg+=30;render();document.querySelectorAll('#m .card.log button')[n]?.focus({preventScroll:true})},
   xls:()=>{$('#dlg').close();excel()},
   bkp:()=>{$('#dlg').close();baixa(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),`backup-treino-${hoje()}.json`)},
   rest:()=>{$('#dlg').close();$('#file').click()},
   etit:()=>form('Editar título',[['titulo','Título',S.titulo,{req:1}],['subtitulo','Descrição',S.subtitulo,{t:'area'}]],n=>muda(()=>Object.assign(S,n),'Título salvo')),
-  orig:()=>{$('#dlg').close();muda(()=>{S={...copia(PADRAO),registros:S.registros,corridas:S.corridas,forcas:S.forcas,atividades:S.atividades,medidas:S.medidas}},'Ficha original de volta; registros mantidos',1)}
+  orig:()=>{$('#dlg').close();muda(()=>{S={...copia(PADRAO),registros:S.registros,corridas:S.corridas,forcas:S.forcas,atividades:S.atividades,medidas:S.medidas,sono:S.sono}},'Ficha original de volta; registros mantidos',1)}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)acoes[b.dataset.a](b.dataset.v,b)});
 document.addEventListener('change',async e=>{
@@ -1792,7 +1815,7 @@ document.addEventListener('change',async e=>{
   if(e.target.id==='file'){const f=e.target.files[0];if(!f)return;let o=null;try{o=JSON.parse(await f.text())}catch(x){}
     e.target.value='';if(!valido(o)){toast('Este arquivo não é um backup desta ficha');return}
     /* backup de antes das corridas, das sessões de força, das outras atividades ou das medidas não apaga as que já existem */
-    muda(()=>{S={...o,corridas:o.corridas||S.corridas,forcas:o.forcas||S.forcas,atividades:o.atividades||S.atividades,medidas:o.medidas||S.medidas}},'Backup restaurado',1)}
+    muda(()=>{S={...o,corridas:o.corridas||S.corridas,forcas:o.forcas||S.forcas,atividades:o.atividades||S.atividades,medidas:o.medidas||S.medidas,sono:S.sono}},'Backup restaurado',1)}
 });
 $('#dlg').addEventListener('close',()=>{if(adiado)aplica()});
 addEventListener('online',situacao);addEventListener('offline',situacao);

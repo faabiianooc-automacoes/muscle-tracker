@@ -32,9 +32,11 @@ Peso, % de gordura e taxa basal são registrados em Registro (Novo peso) ou em E
 
 ## Sincronização com o Garmin
 
-O workflow [Sincronizar Garmin](.github/workflows/garmin.yml) roda a cada 3 horas e copia todas as atividades do Garmin Connect para o app. Na primeira vez, traz os últimos 12 meses.
+O workflow [Sincronizar Garmin](.github/workflows/garmin.yml) roda a cada 3 horas e copia todas as atividades e o sono do Garmin Connect para o app. Na primeira vez, traz os últimos 12 meses.
 
 Da sessão de força vêm título, duração e frequência cardíaca. As cargas continuam anotadas no app. Um dia com carga anotada e sessão do Garmin conta como um treino só. Caminhada, bicicleta, natação e qualquer outro tipo aparecem no Registro e na Evolução com o nome do tipo, e não entram nos números de corrida.
+
+O sono aparece em Evolução, Sono: tempo, horário, fases e nota de cada noite, no dia em que a pessoa acordou. Fica em `usuarios/{uid}/sono`, que só a própria pessoa lê e só a sincronização grava. As noites dos últimos 14 dias são relidas, porque o Garmin pode corrigi-las.
 
 Segredos do repositório, em Settings, Secrets and variables, Actions:
 

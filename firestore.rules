@@ -50,6 +50,10 @@ service cloud.firestore {
         allow read, delete: if dono(uid);
         allow create, update: if dono(uid) && medidaOk(request.resource.data);
       }
+      /* sono: gravado só pela sincronização do Garmin; só a própria pessoa lê, nem o treinador */
+      match /sono/{id} {
+        allow read, delete: if dono(uid);
+      }
       /* fichas que o treinador guarda para reaproveitar */
       match /modelos/{id} {
         allow read, delete: if dono(uid);
