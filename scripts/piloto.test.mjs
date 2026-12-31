@@ -44,6 +44,6 @@ test('publica as regras e só os arquivos do app', async () => {
   assert.equal(vistos[1][2].release.rulesetName, 'projects/x/rulesets/1');
   const enviados = [];
   assert.equal(await publicaSite('x', pede, async (u, b) => enviados.push([u, b.length])), 1);
-  assert.deepEqual(Object.keys(vistos.find(v => v[1].includes('populateFiles'))[2].files).length, 6);
+  assert.deepEqual(Object.keys(vistos.find(v => v[1].includes('populateFiles'))[2].files).length, 7);
   assert.equal(enviados.length, 1);
 });

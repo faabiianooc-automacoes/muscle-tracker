@@ -2,7 +2,7 @@ name: Publicar
 on:
   push:
     branches: [main]
-    paths: [index.html, sw.js, manifest.webmanifest, 'icone-*.png', firestore.rules, scripts/publicar.mjs, .github/workflows/publicar.yml]
+    paths: [index.html, sw.js, manifest.webmanifest, 'icone-*.png', titulos.woff2, firestore.rules, scripts/publicar.mjs, .github/workflows/publicar.yml]
   workflow_dispatch:
 permissions:
   contents: read

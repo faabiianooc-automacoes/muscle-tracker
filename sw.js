@@ -1,7 +1,7 @@
 /* Abre o app sem internet. A página vem da rede quando há conexão; os dados ficam a cargo do Firestore. */
-const CACHE = 'muscle-tracker-v1';
+const CACHE = 'muscle-tracker-v2';
 const SDK = 'https://www.gstatic.com/firebasejs/13.5.1/';
-const BASE = ['./', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png'];
+const BASE = ['./', 'manifest.webmanifest', 'titulos.woff2', 'icone-192.png', 'icone-512.png'];
 const LIBS = ['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js'].map(f => SDK + f);
 
 self.addEventListener('install', e => {

@@ -5,21 +5,24 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Treino">
-<meta name="theme-color" content="#FFFFFF">
+<meta name="apple-mobile-web-app-title" content="ERGUE">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#1B2421" media="(prefers-color-scheme:dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icone-192.png">
 <link rel="apple-touch-icon" href="icone-180.png">
-<title>Ficha de musculação</title>
+<title>ERGUE</title>
 <style>
+@font-face{font-family:Titulos;src:url(titulos.woff2) format("woff2");font-weight:600 800;font-display:swap}
 :root{color-scheme:light dark;
---bg:#F6F7F7;--card:#fff;--ink:#26302F;--mut:#5F6B69;--line:#E0E4E3;--head:#fff;--act:#3F6660;--on:#fff;--soft:#E4ECEA;--field:#fff;--edge:#8A9694;--bad:#9C4640;--forca:#008570;--corrida:#DD6B20;--t1:#4A3AA7;--t2:#D6457F;--t3:#2A78D6;--t4:#B58900;--resto:#7A8583}
-@media(prefers-color-scheme:dark){:root{--bg:#151918;--card:#1D2322;--ink:#E3E8E7;--mut:#9CA8A6;--line:#2F3736;--head:#1D2322;--act:#9CC2BB;--on:#15211F;--soft:#2A3835;--field:#171C1B;--edge:#6C7876;--bad:#E3A09A;--forca:#1FA090;--corrida:#E2702A;--t1:#9085E9;--t2:#D55181;--t3:#3987E5;--t4:#C98500;--resto:#8A9694}}
+--bg:#F4F6F3;--card:#fff;--ink:#14211E;--mut:#56645F;--line:#DDE3DF;--head:#fff;--act:#0C5446;--on:#fff;--soft:#DFECE5;--field:#fff;--edge:#7F8D88;--sobe:#FFE8D2;--sobet:#5C2A07;--sobei:#DD6B20;--bad:#9C4640;--forca:#008570;--corrida:#DD6B20;--t1:#4A3AA7;--t2:#D6457F;--t3:#2A78D6;--t4:#B58900;--resto:#7A8583}
+@media(prefers-color-scheme:dark){:root{--bg:#111816;--card:#1B2421;--ink:#E6EDE9;--mut:#9FB0AA;--line:#2D3834;--head:#1B2421;--act:#8FD3BE;--on:#0D211C;--soft:#263630;--field:#151D1A;--edge:#6C7B75;--sobe:#3D2413;--sobet:#FFD9B8;--sobei:#F58A33;--bad:#E3A09A;--forca:#1FA090;--corrida:#E2702A;--t1:#9085E9;--t2:#D55181;--t3:#3987E5;--t4:#C98500;--resto:#8A9694}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 h1,h2,h3,p{margin:0}
-h1,h2,h3{text-wrap:balance;line-height:1.2}
+h1,h2,h3{text-wrap:balance;line-height:1.2;font-family:Titulos,system-ui,sans-serif}
+.nums dd,.stats dd,#desc b{font-family:Titulos,system-ui,sans-serif}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:8px 14px;font-weight:600}
 button{white-space:nowrap}.top button,.log button{flex:none}.log>div,.top h2{min-width:0}.foot:empty{display:none}
@@ -33,8 +36,8 @@ header{background:var(--head);border-bottom:1px solid var(--line);padding:calc(1
 header .w{display:flex;gap:12px;align-items:center}
 header div div{flex:1;min-width:0}
 h1{font-size:1.15rem}
-header p{font-size:.84rem;color:var(--mut);margin-top:3px}
-header button{flex:none}
+header p{font-size:.84rem;color:var(--mut);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header p:empty{display:none}
+header button,header img{flex:none}header img{border-radius:9px}
 #alert{background:#F3EAD3;color:#4A3D1C;padding:10px 0;font-size:.92rem}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:16px 0 12px}
 .week button{border:1px solid transparent;background:none;padding:8px 0;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;font-size:.84rem;color:var(--mut)}
@@ -43,15 +46,13 @@ header button{flex:none}
 .mk.forca{--c:var(--forca)}.mk.corrida{--c:var(--corrida);border-radius:50%}
 .mk svg{display:block;width:10px;height:10px;fill:none;stroke:var(--card);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .mk.ok{background:var(--c,var(--edge))}
-.semana{margin-top:14px}.semana .stats{margin-bottom:0}.semana .tip{margin-top:10px}
+.semana{margin-top:4px;padding-top:12px;padding-bottom:10px}.semana .stats{margin:8px 0 0}.semana dt{display:flex;align-items:center;gap:7px}.semana .tip{margin-top:10px}
 .semana>button{margin:6px 0 -6px -10px}
 .falta{list-style:none;margin:8px 0 0;padding:0}.falta li{border-top:1px solid var(--line)}
 .falta button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:8px 0;text-align:left;white-space:normal;font-weight:400}
 .falta small{display:block;color:var(--mut);font-size:.84rem}
 .feito{display:flex;align-items:flex-start;gap:8px;margin-top:10px;font-size:.92rem}.feito .mk{margin-top:3px}
 .week [aria-pressed=true]{background:var(--soft);color:var(--ink);font-weight:700}
-.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:.8rem;color:var(--mut)}
-.key span{display:flex;align-items:center;gap:7px}
 .top{display:flex;align-items:flex-start;gap:8px;justify-content:space-between;margin:20px 0 6px}
 h2{font-size:1.35rem;letter-spacing:-.01em}
 .note{color:var(--mut);max-width:62ch}
@@ -66,7 +67,11 @@ h2{font-size:1.35rem;letter-spacing:-.01em}
 .last{font-size:.92rem;margin-top:8px;font-variant-numeric:tabular-nums}
 .prox{font-size:.92rem;margin-top:8px;color:var(--mut)}
 .prox.sobe{background:var(--soft);color:var(--ink);border-radius:10px;padding:9px 12px}
-.act span{white-space:nowrap}
+.prox.mais{background:var(--sobe);color:var(--sobet)}.prox.mais b::before{content:"";display:inline-block;width:0;height:0;border:5px solid transparent;border-top:0;border-bottom:8px solid var(--sobei);margin-right:7px;vertical-align:1px}
+.mb{width:44px;padding:0;display:grid;place-items:center;color:var(--mut)!important}.mb svg{width:22px;height:22px;fill:currentColor}
+.menu h3{font-size:.88rem;color:var(--mut);margin-top:8px}
+.simb{display:block;width:88px;height:88px;border-radius:20px;margin:0 auto 14px}
+.login .marca{font:800 2rem/1.1 Titulos,system-ui,sans-serif;color:var(--ink);margin:0 0 40px}.marca small{display:block;font:400 .95rem/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin-top:6px}
 .pick{border:0;margin:16px 0 0;padding:0;min-width:0}
 .pick legend{font-size:.88rem;font-weight:600;padding:0 0 4px}
 .pick label{display:flex;gap:12px;align-items:center;min-height:46px;border-top:1px solid var(--line);padding:6px 0}
@@ -77,10 +82,11 @@ h2{font-size:1.35rem;letter-spacing:-.01em}
 .log{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
 .log p{font-variant-numeric:tabular-nums}
 nav{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:6px 0 calc(6px + env(safe-area-inset-bottom));z-index:2}
-nav .w{display:grid;grid-template-columns:repeat(4,auto);gap:4px;padding-left:8px;padding-right:8px}
-nav button{padding:8px 4px;font-size:.88rem;border:0;color:var(--mut);background:none}
-nav .cinco{grid-template-columns:repeat(5,auto);gap:0;padding-left:2px;padding-right:2px}nav .cinco button{font-size:.8rem;padding:8px 2px}
-nav [aria-current]{background:var(--soft);color:var(--ink)}
+nav .w{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding-left:8px;padding-right:8px}
+nav button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 2px;font-size:.78rem;line-height:1.3;border:0;color:var(--mut);background:none}
+nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}nav button[hidden]{display:none}
+nav .cinco{grid-template-columns:repeat(5,1fr);gap:0;padding-left:2px;padding-right:2px}nav .cinco button{font-size:.75rem}
+nav [aria-current]{background:var(--soft);color:var(--act)}
 dialog{border:0;border-radius:16px;background:var(--card);color:var(--ink);width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 32px);padding:18px;overflow:auto}
 dialog::backdrop{background:#0009}
 dialog h2{font-size:1.25rem;margin-bottom:14px}
@@ -107,22 +113,22 @@ textarea{resize:vertical;min-height:96px}
 .menu{display:grid;gap:8px}
 .menu button{text-align:left}
 .menu p{font-size:.88rem;color:var(--mut)}
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:8px;z-index:3;width:max-content;max-width:calc(100vw - 24px);min-height:48px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:8px;z-index:3;width:max-content;max-width:calc(100vw - 24px);min-height:48px}
 #toast button{background:none;border:0;text-decoration:underline;color:inherit}
-#desc{position:fixed;inset:auto 0 calc(57px + env(safe-area-inset-bottom));background:var(--soft);border-top:1px solid var(--line);padding:6px 0;z-index:2}
+#desc{position:fixed;inset:auto 0 calc(65px + env(safe-area-inset-bottom));background:var(--soft);border-top:1px solid var(--line);padding:6px 0;z-index:2}
 #desc .w{display:flex;align-items:center;gap:8px}
 #desc b{font-size:1.5rem;font-variant-numeric:tabular-nums;flex:none}
 #desc p{flex:1;min-width:0;font-size:.84rem;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 #desc button{flex:none;padding:8px 12px}
 #desc.fim{background:var(--act);color:var(--on)}#desc.fim button{color:var(--ink)}
-body.descansa{padding-bottom:calc(144px + env(safe-area-inset-bottom))}
-body.descansa #toast{bottom:calc(134px + env(safe-area-inset-bottom))}
+body.descansa{padding-bottom:calc(152px + env(safe-area-inset-bottom))}
+body.descansa #toast{bottom:calc(142px + env(safe-area-inset-bottom))}
 .cad{max-width:520px;margin:24px auto;display:grid;gap:18px}.cad>label{font-weight:600;display:grid;gap:6px}.cad fieldset{border:0;margin:0;padding:0;display:grid;gap:8px;min-width:0}.cad legend{font-weight:600;padding:0 0 8px}
 .cad .op{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer}.cad .op input{width:22px;height:22px;min-height:0;flex:none;margin:1px 0 0;accent-color:var(--act)}
 small{font-size:.84rem;font-weight:400;color:var(--mut)}.op small,.menu small{display:block}
 .cad summary{cursor:pointer;color:var(--act);font-weight:600;padding:10px 0}.cad details ul,.priv ul{margin:0 0 14px;padding-left:20px;font-size:.92rem;display:grid;gap:8px}
 .menu+form{margin-top:14px}.menu .log>button:first-child{flex:1;white-space:normal}
-.alertas{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;font-size:.92rem}.alertas li{background:var(--soft);border-radius:10px;padding:8px 12px}.alertas .urg b{color:var(--bad)}.alertas+.tip,.last+.tip{margin-top:8px}
+.alertas{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;font-size:.92rem}.alertas li{background:var(--soft);border-radius:10px;padding:8px 12px}.alertas .urg b{color:var(--bad)}.alertas .mais{background:var(--sobe);color:var(--sobet)}.alertas+.tip,.last+.tip{margin-top:8px}
 .card.cardio{margin-top:16px;align-items:center;flex-wrap:wrap}.cardio>div{flex:1 1 170px}.cardio .feito{margin-top:4px}
 .volta{margin:12px 0 -8px -10px}
 .et{font-size:1rem;margin-top:22px}.et+.tip{margin-top:2px}.et~.list{margin:8px 0 0}
@@ -139,7 +145,7 @@ small{font-size:.84rem;font-weight:400;color:var(--mut)}.op small,.menu small{di
 .monta select{min-width:0;flex:1;width:100%}.monta label>span{flex:1;min-width:0}.monta li{display:flex;gap:12px;align-items:center;border-top:1px solid var(--line);padding:8px 0}.monta ul{list-style:none;margin:0;padding:0}.monta li>input{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--act);margin:0}.monta li>div{flex:1;min-width:0}.monta small{display:block}.monta h3{font-size:.95rem;margin:14px 0 4px}
 /* na ficha de um aluno, o treinador não registra treino */
 .vendo :is([data-a=reg],[data-a=ereg],[data-a=ecor],[data-a=efor],[data-a=eati],[data-a=troca],[data-a=desc],[data-a=gsync]){display:none}
-.login{max-width:400px;margin:12vh auto 0;text-align:center}
+.login{max-width:400px;margin:10vh auto 0;text-align:center}
 .login p{color:var(--mut);margin:10px 0 22px}
 .login button{width:100%}
 .login p.err{color:var(--bad)}
@@ -169,7 +175,7 @@ small{font-size:.84rem;font-weight:400;color:var(--mut)}.op small,.menu small{di
 .tag{display:block;font-size:.78rem;font-weight:700}
 .stats dt{font-size:.8rem;color:var(--mut)}
 .stats dd{margin:0;font-size:1.2rem;font-weight:700}
-.stats small{display:block;font-size:.78rem;font-weight:400;color:var(--mut)}
+.stats small{display:block;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:.78rem;font-weight:400;color:var(--mut)}
 .graf{position:relative;margin-top:4px;touch-action:pan-y}
 .graf svg{display:block;width:100%;overflow:visible}
 .graf text{font-size:12px;fill:var(--mut);font-variant-numeric:tabular-nums}
@@ -182,16 +188,18 @@ tr:last-child td{border-bottom:0}.larga{overflow-wrap:break-word}
 </style>
 </head>
 <body>
-<header><div class="w"><div><h1 id="tt">Ficha de musculação</h1><p id="st"></p></div><button data-a="menu" id="op" hidden>Opções</button></div></header>
+<header><div class="w"><img src="icone-192.png" alt="" width="36" height="36"><div><h1 id="tt">ERGUE</h1><p id="st"></p></div><button data-a="menu" id="op" hidden>Opções</button></div></header>
 <div id="alert" role="alert" hidden><div class="w"></div></div>
 <main class="w" id="m"><p class="empty">Abrindo…</p></main>
-<nav aria-label="Seções" hidden><div class="w"><button data-a="tab" data-v="alunos" hidden>Alunos</button><button data-a="tab" data-v="semana">Semana</button><button data-a="tab" data-v="registro">Registro</button><button data-a="tab" data-v="evolucao">Evolução</button><button data-a="tab" data-v="guia">Orientações</button></div></nav>
+<nav aria-label="Seções" hidden><div class="w"><button data-a="tab" data-v="alunos" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.4-3.6 2.8-5.4 6-5.4s5.6 1.8 6 5.4M15.5 5.2a3.2 3.2 0 010 5.6M17.5 14c2 .7 3.2 2.3 3.5 5"/></svg>Alunos</button><button data-a="tab" data-v="semana"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 2.8V6.5M16 2.8V6.5"/></svg>Semana</button><button data-a="tab" data-v="registro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11.5M9 12h11.5M9 18h11.5M3.5 6l1.2 1.2L7 4.8M3.5 12l1.2 1.2L7 10.8M3.5 18l1.2 1.2L7 16.8"/></svg>Registro</button><button data-a="tab" data-v="evolucao"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-5M10 20v-8M15 20V9M20 20V4"/></svg>Evolução</button><button data-a="tab" data-v="guia"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.1"/></svg>Orientações</button></div></nav>
 <div id="desc" role="region" aria-label="Descanso" hidden><div class="w"><b role="timer"></b><p aria-live="polite"></p><button data-a="dmais" aria-label="Mais 15 segundos">+15 s</button><button data-a="dfim">Parar</button></div></div>
 <dialog id="dlg" aria-labelledby="dt"></dialog>
 <div id="toast" role="status" hidden></div>
 <input type="file" id="file" accept=".json,application/json" hidden>
 <script type="module">
 const PADRAO = {"titulo": "Ficha de musculação: ênfase em ombros, trapézio e peito", "subtitulo": "Estrutura inicial de 8 semanas, sessões de aproximadamente 45–60 min", "dias": {"Segunda": {"sessao": "Peito + ombros (prioridade)", "corrida": "", "obs": "Sessão prioritária; evitar acrescentar séries extras no início."}, "Terça": {"sessao": "", "corrida": "Corrida 1 – qualidade/ritmo", "obs": "Ajuste intensidade conforme planilha de corrida; não transformar toda corrida em tiro."}, "Quarta": {"sessao": "Pernas completas", "corrida": "", "obs": "Se as pernas estiverem muito fatigadas, reduza uma série por exercício ou ajuste a corrida seguinte."}, "Quinta": {"sessao": "Costas + trapézio + bíceps", "corrida": "", "obs": "Costas em volume moderado; trapézio recebe trabalho direto."}, "Sexta": {"sessao": "", "corrida": "Corrida 2 – leve/moderada", "obs": "Preferir ritmo conversável se houver fadiga das pernas."}, "Sábado": {"sessao": "Peito + ombros + trapézio + braços", "corrida": "", "obs": "Sessão de especialização, sem levar todas as séries à falha."}, "Domingo": {"sessao": "", "corrida": "Corrida 3 – leve/longa", "obs": "Manter fácil; se a recuperação estiver ruim, trocar por descanso."}}, "exercicios": [{"id": "e0", "dia": "Segunda", "nome": "Supino inclinado com halteres", "series": "3", "reps": "6–10", "descanso": "120–150 s", "intensidade": "2 RIR", "dica": "Séries leves de aquecimento antes das séries válidas."}, {"id": "e1", "dia": "Segunda", "nome": "Supino reto na máquina ou com barra", "series": "3", "reps": "8–12", "descanso": "90–120 s", "intensidade": "1–2 RIR", "dica": "Escolha a variação em que mantenha melhor controle."}, {"id": "e2", "dia": "Segunda", "nome": "Elevação lateral na polia", "series": "3", "reps": "12–20", "descanso": "60–90 s", "intensidade": "1–2 RIR", "dica": "Não use impulso; conduza o movimento pelo cotovelo."}, {"id": "e3", "dia": "Segunda", "nome": "Crucifixo na máquina", "series": "2", "reps": "10–15", "descanso": "60–90 s", "intensidade": "1–2 RIR", "dica": "Amplitude confortável, sem forçar a articulação."}, {"id": "e4", "dia": "Segunda", "nome": "Elevação lateral com halteres", "series": "2", "reps": "12–20", "descanso": "60 s", "intensidade": "1–2 RIR", "dica": "Pode usar amplitude controlada e carga moderada."}, {"id": "e5", "dia": "Quarta", "nome": "Leg press", "series": "3", "reps": "8–12", "descanso": "120 s", "intensidade": "2 RIR", "dica": "Evite encurtar a amplitude para aumentar a carga."}, {"id": "e6", "dia": "Quarta", "nome": "Cadeira extensora", "series": "2", "reps": "10–15", "descanso": "60–90 s", "intensidade": "1–2 RIR", "dica": "Pausa breve no topo se confortável."}, {"id": "e7", "dia": "Quarta", "nome": "Mesa flexora", "series": "3", "reps": "10–15", "descanso": "60–90 s", "intensidade": "1–2 RIR", "dica": "Controle a volta do movimento."}, {"id": "e8", "dia": "Quarta", "nome": "Levantamento terra romeno com halteres", "series": "2", "reps": "8–12", "descanso": "120 s", "intensidade": "2–3 RIR", "dica": "Só mantenha se dominar a técnica e não houver desconforto."}, {"id": "e9", "dia": "Quarta", "nome": "Panturrilha em pé ou sentado", "series": "3", "reps": "10–15", "descanso": "60 s", "intensidade": "1–2 RIR", "dica": "Use amplitude completa e controlada."}, {"id": "e10", "dia": "Quinta", "nome": "Puxada alta (pegada confortável)", "series": "3", "reps": "8–12", "descanso": "90–120 s", "intensidade": "1–2 RIR", "dica": "Sem balançar o tronco."}, {"id": "e11", "dia": "Quinta", "nome": "Remada com apoio no peito", "series": "3", "reps": "8–12", "descanso": "90–120 s", "intensidade": "1–2 RIR", "dica": "Apoio reduz compensações do tronco."}, {"id": "e12", "dia": "Quinta", "nome": "Encolhimento com halteres", "series": "3", "reps": "10–15", "descanso": "60–90 s", "intensidade": "1–2 RIR", "dica": "Eleve os ombros verticalmente; não faça círculos."}, {"id": "e13", "dia": "Quinta", "nome": "Face pull", "series": "2", "reps": "12–20", "descanso": "60 s", "intensidade": "2 RIR", "dica": "Puxe em direção à altura do rosto, sem exagerar na carga."}, {"id": "e14", "dia": "Quinta", "nome": "Rosca direta", "series": "2", "reps": "8–12", "descanso": "60–90 s", "intensidade": "1–2 RIR", "dica": "Sem balanço do quadril."}, {"id": "e15", "dia": "Sábado", "nome": "Supino convergente ou máquina", "series": "3", "reps": "8–12", "descanso": "90–120 s", "intensidade": "1–2 RIR", "dica": "Segundo estímulo de peito da semana."}, {"id": "e16", "dia": "Sábado", "nome": "Desenvolvimento na máquina", "series": "2", "reps": "8–12", "descanso": "90 s", "intensidade": "2 RIR", "dica": "Não force amplitude dolorosa; omita se causar desconforto."}, {"id": "e17", "dia": "Sábado", "nome": "Elevação lateral (máquina ou polia)", "series": "3", "reps": "12–20", "descanso": "60–90 s", "intensidade": "1–2 RIR", "dica": "Priorize execução estável e progressão de repetições."}, {"id": "e18", "dia": "Sábado", "nome": "Crucifixo inverso na máquina", "series": "2", "reps": "12–20", "descanso": "60 s", "intensidade": "1–2 RIR", "dica": "Foco no deltoide posterior."}, {"id": "e19", "dia": "Sábado", "nome": "Encolhimento na máquina ou barra", "series": "3", "reps": "10–15", "descanso": "60–90 s", "intensidade": "1–2 RIR", "dica": "Segure brevemente no topo sem girar os ombros."}, {"id": "e20", "dia": "Sábado", "nome": "Tríceps na corda", "series": "2", "reps": "10–15", "descanso": "60 s", "intensidade": "1–2 RIR", "dica": "Cotovelos relativamente estáveis."}, {"id": "e21", "dia": "Sábado", "nome": "Rosca martelo", "series": "2", "reps": "10–15", "descanso": "60 s", "intensidade": "1–2 RIR", "dica": "Pode alternar com tríceps para economizar tempo."}], "guia": [{"id": "g0", "tema": "Objetivo", "texto": "Prioridade equilibrada entre peito, ombros e trapézio, com ênfase adicional na largura dos ombros (deltoide lateral) e no volume do trapézio."}, {"id": "g1", "tema": "Duração", "texto": "Use como bloco inicial de 8 semanas. Reavalie cargas, execução, medidas e recuperação ao final."}, {"id": "g2", "tema": "Aquecimento", "texto": "Faça 5–7 min de aquecimento geral se necessário e 1–3 séries progressivas leves do primeiro exercício. Séries de aquecimento não contam como séries válidas."}, {"id": "g3", "tema": "RIR", "texto": "RIR 2 significa terminar a série sentindo que ainda conseguiria fazer cerca de 2 repetições com boa técnica. Compostos: em geral 1–3 RIR; isoladores: 1–2 RIR."}, {"id": "g4", "tema": "Progressão dupla", "texto": "Mantenha a carga até alcançar o topo da faixa de repetições em todas as séries com técnica e RIR previstos. Depois aumente a carga pelo menor incremento disponível e recomece perto do limite inferior."}, {"id": "g5", "tema": "Falha muscular", "texto": "Não é necessário falhar em todas as séries. Evite falha nos exercícios compostos; se usar, reserve ocasionalmente para a última série de um isolador seguro."}, {"id": "g6", "tema": "Tempo de sessão", "texto": "Respeite os descansos. Para caber em 45–60 min, alterne exercícios não concorrentes (ex.: rosca e tríceps) apenas quando não prejudicar a execução."}, {"id": "g7", "tema": "Corrida", "texto": "São três sessões semanais. Mantenha pelo menos uma corrida fácil. Se possível, evite corrida intensa no dia anterior à sessão de pernas. Ajuste a intensidade da corrida quando a fadiga das pernas subir."}, {"id": "g8", "tema": "Recuperação", "texto": "Se desempenho cair por duas sessões seguidas, dores persistirem ou sono/fadiga piorarem, reduza temporariamente 20–30% das séries ou faça uma semana mais leve."}, {"id": "g9", "tema": "Observação sobre trapézio", "texto": "O encolhimento enfatiza principalmente a porção superior. Remadas e face pull complementam o trabalho escapular; não substituem o treino específico de encolhimento para hipertrofia do trapézio superior."}, {"id": "g10", "tema": "Observação sobre ombros", "texto": "A largura visual depende bastante do deltoide lateral. Supinos e desenvolvimento já recrutam o deltoide anterior; por isso, o plano dá mais séries diretas à porção lateral e inclui trabalho posterior."}, {"id": "g11", "tema": "Segurança", "texto": "Use amplitude sem dor e técnica controlada. Se houver dor articular ou limitação, interrompa o exercício e procure avaliação profissional para adaptar a seleção."}], "registros": []};
+/* nome do app: trocar aqui, no title e no apple-mobile-web-app-title acima, e no manifest */
+const MARCA='ERGUE', SLOGAN='Sua evolução em movimento';
 const KEY='ficha-treino-v1'; /* dados antigos, de antes da nuvem */
 /* Configuração pública do Firebase. O acesso aos dados é controlado pelas Rules do Firestore. */
 const FIREBASE={apiKey:"AIzaSyAYg2DGamQnXD6-iYhND35XGDbnFYyMmwk",authDomain:"muscle-tracker-419cf.firebaseapp.com",projectId:"muscle-tracker-419cf",storageBucket:"muscle-tracker-419cf.firebasestorage.app",messagingSenderId:"193673947327",appId:"1:193673947327:web:6fa4eca9d6394674037e0a"};
@@ -259,10 +267,10 @@ function envia(op){
   return fim;
 }
 function tela(tit,txt,botao,erro){
-  pronto=false;$('nav').hidden=$('#op').hidden=true;$('#tt').textContent='Ficha de musculação';$('#st').textContent='';
+  pronto=false;$('nav').hidden=$('#op').hidden=true;$('#tt').textContent=MARCA;$('#st').textContent='';
   $('#m').innerHTML=`<div class="login"><h2>${esc(tit)}</h2><p class="${erro?'err':''}" role="${erro?'alert':'status'}">${esc(txt)}</p>${botao||''}</div>`;
 }
-const telaLogin=erro=>tela('Entre para ver seu treino',erro||guardado(KC)?'Você recebeu um convite. Entre com sua conta Google para responder.':'Use sua conta Google. Se for a primeira vez, sua conta é criada na hora.','<button class="p" data-a="entrar">Entrar com Google</button>',!!erro);
+const telaLogin=erro=>{tela('Entre para ver seu treino',erro||guardado(KC)?'Você recebeu um convite. Entre com sua conta Google para responder.':'Use sua conta Google. Se for a primeira vez, sua conta é criada na hora.','<button class="p" data-a="entrar">Entrar com Google</button>',!!erro);$('.login').insertAdjacentHTML('afterbegin','<img class="simb" src="icone-192.png" alt=""><p class="marca">'+MARCA+'<small>'+SLOGAN+'</small></p>')};
 async function abre(){
   try{
     const [a,b,c]=await Promise.all(['firebase-app.js','firebase-auth.js','firebase-firestore.js'].map(x=>import(SDK+x)));
@@ -444,7 +452,7 @@ function vProxima(e,u,rec){
   if(rec.exs.has(e.nome))return `<p class="prox sobe"><b>Pegue mais leve neste exercício.</b> O desempenho caiu por duas sessões seguidas. ${vAlivio(e)}</p>`;
   const p=progressao(e,u);if(!p)return '';
   const todas=p.series>1?`nas ${p.series} séries`:'na série';
-  if(p.sobe)return `<p class="prox sobe"><b>Aumente a carga.</b> Você fez ${p.topo} repetições ou mais ${todas}. Use o menor aumento disponível e recomece perto de ${p.min}.${p.rirMin!=null&&p.rir==null?` Só aumente se terminou com RIR ${p.rirMin} ou mais, porque o RIR não foi anotado.`:''}</p>`;
+  if(p.sobe)return `<p class="prox sobe mais"><b>Aumente a carga.</b> Você fez ${p.topo} repetições ou mais ${todas}. Use o menor aumento disponível e recomece perto de ${p.min}.${p.rirMin!=null&&p.rir==null?` Só aumente se terminou com RIR ${p.rirMin} ou mais, porque o RIR não foi anotado.`:''}</p>`;
   return `<p class="prox"><b>${p.motivo==='reps'?'Mantenha a carga e busque mais repetições.':'Mantenha a carga.'}</b> ${
     p.motivo==='rir'?`Você chegou a ${p.topo} repetições, mas com RIR ${p.rir}. Aumente quando terminar com RIR ${p.rirMin} ou mais.`
     :p.motivo==='series'?`Aumente quando completar ${p.topo} repetições ${todas}.`
@@ -464,7 +472,7 @@ const resumoC=c=>[br(km(c))+' km em '+relogio(seg(c)),paceTx(paceDe(km(c),seg(c)
 
 function render(){
   soltaTela();
-  $('#tt').textContent=alvo?alvo.nome:S.titulo;$('#st').textContent=alvo?S.titulo:S.subtitulo;
+  $('#tt').textContent=alvo?alvo.nome:aba==='alunos'?'Área do treinador':S.titulo;$('#st').textContent=alvo?S.titulo:aba==='semana'?S.subtitulo:'';
   document.querySelectorAll('nav button').forEach(b=>b.dataset.v===aba?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   $('#m').innerHTML=(alvo?'<div class="volta"><button class="t" data-a="voltaal">‹ Voltar aos alunos</button></div>':'')+{semana:vSemana,registro:vRegistro,guia:vGuia,evolucao:vEvolucao,alunos:vAlunos}[aba]();
   if(aba==='evolucao')ligaGrafico();
@@ -496,15 +504,14 @@ const marcaS=(k,ok)=>`<i class="mk ${k}${ok?' ok':''}">${ok?'<svg viewBox="0 0 1
 function vFaixa(sm){
   return `<div class="week">${DIAS.map((d,i)=>{
     const l=TIPOS.flatMap(([k,n])=>[...(sm[k].feitos.includes(i)?[[k,1,n+' feita']]:[]),...(sm[k].falta.includes(i)?[[k,0,'falta '+n.toLowerCase()]]:[])]);
-    return `<button data-a="dia" data-v="${d}" aria-pressed="${d===dia}" aria-label="${[d,...l.map(x=>x[2])].join(', ')}">${d.slice(0,3)}<span>${l.map(x=>marcaS(x[0],x[1])).join('')}</span></button>`}).join('')}</div>
-  <div class="key"><span>${marcaS('forca')}Musculação</span><span>${marcaS('corrida')}Corrida</span><span>${marcaS('',1)}Feito</span></div>`;
+    return `<button data-a="dia" data-v="${d}" aria-pressed="${d===dia}" aria-label="${[d,...l.map(x=>x[2])].join(', ')}">${d.slice(0,3)}<span>${l.map(x=>marcaS(x[0],x[1])).join('')}</span></button>`}).join('')}</div>`;
 }
 function vResumo(sm){
   const h=sm.datas.indexOf(hoje()),dist=sm.corridas.reduce((a,c)=>a+km(c),0),curta=d=>dataBR(d).slice(0,5);
   const st=TIPOS.filter(([k])=>sm[k].plano.length||sm[k].feitos.length).map(([k,n])=>{
     const {plano,feitos,cobre}=sm[k],extra=feitos.length-cobre.size;
     const det=[k==='corrida'&&dist&&br(+dist.toFixed(1))+' km',plano.length?extra&&extra+' além do plano':'fora do plano'].filter(Boolean).join(', ');
-    return `<div><dt>${n}</dt><dd>${plano.length?cobre.size+' de '+plano.length:feitos.length}${det?`<small>${det}</small>`:''}</dd></div>`}).join('');
+    return `<div><dt>${marcaS(k)}${n}</dt><dd>${plano.length?cobre.size+' de '+plano.length:feitos.length}${det?`<small>${det}</small>`:''}</dd></div>`}).join('');
   if(!st&&!sm.outras.length)return '';
   const falta=TIPOS.flatMap(([k])=>sm[k].falta.map(i=>({k,i}))).sort((a,b)=>a.i-b.i),n=falta.length;
   const outras=[...sm.outras.reduce((m,c)=>m.set(esporteDe(c),(m.get(esporteDe(c))||0)+1),new Map())].map(([t,q])=>t+(q>1?` (${q})`:'')).join(', ');
@@ -550,13 +557,14 @@ function vSemana(){
   return `${vFaixa(sm)}${vSemanaLeve(rec)}${vResumo(sm)}
   <div class="top"><h2>${esc(tit)}</h2><button class="t" data-a="edia">Editar dia</button></div>
   <p class="note">${esc(D.obs)}</p>${vFeito(sm)}
-  ${vCardio(sm,tit)}
-  ${ex.length?porEtapa(ex,e=>{const nome=nomeHoje(e),sub=nome!==e.nome,u=ultimo(nome),f=u&&u.data===hoje(),dica=sub?S.exercicios.find(x=>x.nome===nome)?.dica:e.dica;return `<li class="card"><div class="log">${ex.length>1?alca(e.id,nome):''}<h3>${esc(nome)}</h3>${f?'':`<button class="t" data-a="troca" data-v="${esc(e.id)}" aria-label="Trocar ${esc(nome)} só por hoje">Trocar hoje</button>`}</div>
+  ${ex.length&&!D.corrida?'':vCardio(sm,tit)}
+  ${ex.length?porEtapa(ex,e=>{const nome=nomeHoje(e),sub=nome!==e.nome,u=ultimo(nome),f=u&&u.data===hoje(),dica=sub?S.exercicios.find(x=>x.nome===nome)?.dica:e.dica;return `<li class="card"><div class="log">${ex.length>1?alca(e.id,nome):''}<h3>${esc(nome)}</h3><button class="t mb" data-a="mais" data-v="${esc(e.id)}" aria-label="Mais opções de ${esc(nome)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div>
    ${sub?`<p class="tip">Só hoje, no lugar de ${esc(e.nome)}.</p>`:''}
    ${f?`<p class="feitoh"><b>✓ Feito hoje:</b> ${esc(resumo(u)||'sem números')}</p>`:`<dl class="nums">${[['Séries',e.series],['Repetições',e.reps],['Descanso',e.descanso],['Intensidade',e.intensidade]].map(x=>`<div><dt>${x[0]}</dt><dd>${esc(x[1]||'–')}</dd></div>`).join('')}</dl>
    ${dica?`<p class="tip">${esc(dica)}</p>`:''}${u?`<p class="last"><b>Último (${dataBR(u.data).slice(0,5)}):</b> ${esc(resumo(u)||'sem números')}</p>`:sub?'<p class="last">Ainda sem carga registrada neste exercício.</p>':''}`}${f&&rec.semana?'':vProxima({...e,nome},u,rec)}
-   <div class="act">${f?`<button data-a="ereg" data-v="${esc(u.id)}" aria-label="Corrigir registro de ${esc(nome)}">Corrigir</button>`:`<button class="p" data-a="reg" data-v="${esc(e.id)}" aria-label="Registrar ${esc(nome)}">Registrar</button>${botaoDescanso({...e,nome})}`}<span><button class="t" data-a="eex" data-v="${esc(e.id)}" aria-label="Editar ${esc(e.nome)}">Editar</button><button class="t d" data-a="rem" data-v="${esc(e.id)}" aria-label="Remover ${esc(e.nome)}">Remover</button></span></div></li>`}):'<p class="empty">Monte o treino deste dia por etapas, copie o de outro dia ou adicione os exercícios um a um.</p>'}
-  <div class="foot"><button class="p" data-a="nex">Adicionar exercício</button><button data-a="monta">Montar por etapas</button><button data-a="cop">Copiar de outro dia</button></div>${ex.length?`<div class="foot">${ex.every(e=>!e.etapa)?'<button class="t" data-a="organiza">Separar em etapas</button>':(n=>n?`<button class="t" data-a="confet">Conferir etapas (${n})</button>`:'')(foraDeEtapa(ex).length)}<button class="t d" data-a="limpa">Limpar exercícios do dia</button></div>`:''}${vPersonal()}`;
+   <div class="act">${f?`<button data-a="ereg" data-v="${esc(u.id)}" aria-label="Corrigir registro de ${esc(nome)}">Corrigir</button>`:`<button class="p" data-a="reg" data-v="${esc(e.id)}" aria-label="Registrar ${esc(nome)}">Registrar</button>${botaoDescanso({...e,nome})}`}</div></li>`}):'<p class="empty">Monte o treino deste dia por etapas, copie o de outro dia ou adicione os exercícios um a um.</p>'}
+  ${ex.length&&!D.corrida?vCardio(sm,tit):''}
+  <div class="foot"><button class="${ex.length?'':'p'}" data-a="nex">Adicionar exercício</button><button data-a="monta">Montar por etapas</button><button data-a="cop">Copiar de outro dia</button></div>${ex.length?`<div class="foot">${ex.every(e=>!e.etapa)?'<button class="t" data-a="organiza">Separar em etapas</button>':(n=>n?`<button class="t" data-a="confet">Conferir etapas (${n})</button>`:'')(foraDeEtapa(ex).length)}<button class="t d" data-a="limpa">Limpar exercícios do dia</button></div>`:''}${vPersonal()}`;
 }
 const SO_CORRIDA='#corridas#',SO_FORCA='#forcas#',SO_ATIV='#ativ#';
 /* nomes em português dos tipos do Garmin; um tipo novo, fora da lista, aparece com o nome original */
@@ -569,6 +577,7 @@ const CARDIOS=[['Corrida','running'],['Caminhada','walking'],['Bicicleta','cycli
 const NOMES_CARDIO=new Set(CARDIOS.map(x=>ESPORTES[x[1]]).concat('Mountain bike','Bicicleta virtual','Bicicleta elétrica','Natação em águas abertas','Remo','Marcha'));
 const ehCardio=c=>c.origem==='manual'||NOMES_CARDIO.has(esporteDe(c));
 const nomeCardio=c=>c.tipo==='corrida'?'Corrida':esporteDe(c), resumoCardio=c=>(c.tipo==='corrida'?resumoC:resumoA)(c);
+let verReg=30;
 function vRegistro(){
   const nomes=[...new Set(S.registros.map(r=>r.ex))].sort((a,b)=>a.localeCompare(b,'pt'));
   if(filtro===SO_CORRIDA?!S.corridas.length:filtro===SO_FORCA?!S.forcas.length:filtro.startsWith(SO_ATIV)?!S.atividades.some(c=>SO_ATIV+esporteDe(c)===filtro):filtro&&!nomes.includes(filtro))filtro='';
@@ -580,7 +589,7 @@ function vRegistro(){
   const linhaR=r=>`<div class="card log" style="margin-bottom:8px"><div><h3>${esc(r.ex)}</h3><p>${esc(resumo(r))}</p>${r.obs?`<p class="tip">${esc(r.obs)}</p>`:''}</div><button class="t" data-a="ereg" data-v="${esc(r.id)}" aria-label="Editar registro de ${esc(r.ex)}">Editar</button></div>`;
   return `<div class="top" style="margin-top:20px"><h2>Registro</h2></div><div class="par" style="margin-bottom:14px"><button class="p" data-a="ereg">Nova carga</button><button class="p" data-a="ecor">Novo cardio</button>${legado||souDono()?`<button data-a="gsync" ${gRodando?'disabled':''}>${gRodando?'Sincronizando…':'Sincronizar Garmin'}</button>`:''}</div>`+
   (nomes.length||S.corridas.length||S.forcas.length||S.atividades.length?`<select id="fil" aria-label="Filtrar registros"><option value="">Tudo</option>${S.corridas.length?`<option value="${SO_CORRIDA}"${filtro===SO_CORRIDA?' selected':''}>Só corridas</option>`:''}${S.forcas.length?`<option value="${SO_FORCA}"${filtro===SO_FORCA?' selected':''}>Só sessões de força do Garmin</option>`:''}${[...new Set(S.atividades.map(esporteDe))].sort((a,b)=>a.localeCompare(b,'pt')).map(n=>`<option value="${esc(SO_ATIV+n)}"${filtro===SO_ATIV+n?' selected':''}>Só ${esc(n)}</option>`).join('')}${nomes.map(n=>`<option${n===filtro?' selected':''}>${esc(n)}</option>`).join('')}</select>`+
-   itens.map(r=>{const h=r.data!==ult?`<p class="date">${diaDe(r.data)}, ${dataBR(r.data)}</p>`:'';ult=r.data;return h+(r.tipo==='corrida'?linhaC(r):r.tipo==='forca'?linhaF(r):r.tipo==='atividade'?linhaA(r):linhaR(r))}).join('')
+   itens.slice(0,verReg).map(r=>{const h=r.data!==ult?`<p class="date">${diaDe(r.data)}, ${dataBR(r.data)}</p>`:'';ult=r.data;return h+(r.tipo==='corrida'?linhaC(r):r.tipo==='forca'?linhaF(r):r.tipo==='atividade'?linhaA(r):linhaR(r))}).join('')+(itens.length>verReg?`<button data-a="maisreg" style="width:100%;margin-top:8px">Mostrar mais antigos (${itens.length-verReg})</button>`:'')
   :'<p class="empty">Nada registrado ainda. Registre a carga de um exercício ou um cardio.</p>');
 }
 const numero=t=>{const m=/^\s*(\d+(?:[.,]\d+)?)\s*(?:kg)?\s*$/i.exec(t||'');return m?+m[1].replace(',','.'):null};
@@ -1036,7 +1045,13 @@ function escolheEx({titulo,nota='',topo='',ref=null,fora=()=>false,tem=()=>false
   const toca=ev=>{const g=ev.target.closest('[data-g]')?.dataset.g;if(!g)return;grupo=sel.value=g;aberto=false;lista();sel.focus({preventScroll:true});sel.closest('label').scrollIntoView({block:'start'})};
   mp.onclick=toca;mp.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();toca(ev)}};
   d.querySelectorAll('.menu').forEach(m=>m.onclick=ev=>{const x=ev.target.closest('[data-n]');if(!x)return;d.close();ok(x.dataset.n)});
-  lista();d.showModal();$('#dt').focus();d.scrollTop=0;
+  lista();if(!d.open)d.showModal();$('#dt').focus();d.scrollTop=0;
+}
+/* o que se faz de vez em quando com um exercício; no dia a dia o cartão só pede Registrar e Descansar */
+function maisEx(id){
+  const e=S.exercicios.find(x=>x.id===id),nome=nomeHoje(e),d=$('#dlg'),u=ultimo(nome),v=esc(id);
+  d.innerHTML=`<h2 id="dt">${esc(nome)}</h2><div class="menu">${u&&u.data===hoje()?'':`<button data-a="troca" data-v="${v}">Trocar só por hoje<small>A ficha não muda</small></button>`}<button data-a="eex" data-v="${v}">Editar na ficha</button><button class="d" data-a="rem" data-v="${v}">Remover do dia</button><button data-a="fecha">Fechar</button></div>`;
+  d.showModal();
 }
 /* troca só por hoje: primeiro os exercícios com o mesmo propósito do que está na ficha */
 function editaTroca(id){
@@ -1646,7 +1661,7 @@ function vAlunos(){
   return `<div class="top" style="margin-top:20px"><h2>Alunos</h2><button class="p" data-a="conva">Convidar aluno</button></div>
   ${l.length?`<ul class="list">${l.map(({v,p})=>`<li class="card"><div class="log"><h3>${esc(v.nomeAluno)}</h3><button data-a="aluno" data-v="${esc(v.aluno)}" aria-label="Abrir ${esc(v.nomeAluno)}">Abrir</button></div>
    ${p?.erro?'<p class="tip">Não foi possível carregar. Abra a aba de novo para tentar.</p>':!p?.lista?'<p class="tip">Carregando…</p>':
-    `${p.lista.length?`<ul class="alertas">${p.lista.map(([n,t,d])=>`<li class="${n>2?'urg':''}"><b>${esc(t)}</b>${d?': '+esc(d):''}</li>`).join('')}</ul>`:'<p class="last">Tudo em dia.</p>'}
+    `${p.lista.length?`<ul class="alertas">${p.lista.map(([n,t,d])=>`<li class="${n>2?'urg':n===1?'mais':''}"><b>${esc(t)}</b>${d?': '+esc(d):''}</li>`).join('')}</ul>`:'<p class="last">Tudo em dia.</p>'}
     <p class="tip">${[p.feito&&'Nesta semana: '+esc(p.feito),p.ult&&'último registro em '+dataBR(p.ult).slice(0,5)].filter(Boolean).join('; ')}</p>`}</li>`).join('')}</ul>`
   :'<p class="empty">Nenhum aluno ainda. Convide por um link: a pessoa entra com a conta Google, aceita, e a ficha e os registros dela aparecem aqui.</p>'}`;
 }
@@ -1665,12 +1680,14 @@ function editaDia(){
 }
 function menu(){
   const d=$('#dlg');
+  const dono=!alvo&&(legado||souDono());
   d.innerHTML=`<h2 id="dt">Opções</h2><div class="menu">
-  ${!alvo&&!legado?'<button data-a="vinc">Treinador e alunos</button>':''}
-  <button data-a="xls">Baixar em Excel</button>${alvo?'':'<button data-a="bkp">Baixar backup</button><button data-a="rest">Restaurar backup</button>'}
-  <button data-a="etit">Editar título</button>${legado?'':'<button data-a="mods">Usar um modelo de ficha</button>'}${treinador()?'<button data-a="gmod">Guardar esta ficha como modelo</button>':''}${!alvo&&(legado||souDono())?'<button class="d" data-a="orig">Voltar à ficha original</button>':''}
-  ${alvo?`<button class="d" data-a="desv" data-v="${esc(alvo.id)}">Desfazer vínculo com ${esc(alvo.nome)}</button>`:legado?'':'<button data-a="priv">Conta e privacidade</button>'}
-  <p>Conectado como ${esc(conta.email)}. Seus dados ficam na nuvem e aparecem em qualquer aparelho em que você entrar.</p><button data-a="sair">Sair da conta</button>
+  <h3 style="margin-top:0">Ficha</h3><button data-a="etit">Editar título</button>${legado?'':'<button data-a="mods">Usar um modelo de ficha</button>'}${treinador()?'<button data-a="gmod">Guardar esta ficha como modelo</button>':''}
+  ${alvo||legado?'':'<h3>Pessoas</h3><button data-a="vinc">Treinador e alunos</button>'}
+  <h3>Dados</h3><button data-a="xls">Baixar em Excel</button>${alvo?'':'<button data-a="bkp">Baixar backup</button><button data-a="rest">Restaurar backup</button>'}${dono?'<button class="d" data-a="orig">Voltar à ficha original</button>':''}
+  ${alvo?`<button class="d" data-a="desv" data-v="${esc(alvo.id)}">Desfazer vínculo com ${esc(alvo.nome)}</button>`:''}
+  <h3>Conta</h3>${alvo||legado?'':'<button data-a="priv">Conta e privacidade</button>'}<button data-a="sair">Sair da conta</button>
+  <p>Conectado como ${esc(conta.email)}. Seus dados ficam na nuvem e aparecem em qualquer aparelho em que você entrar.</p>
   <button data-a="fecha">Fechar</button></div>`;
   d.showModal();
 }
@@ -1696,13 +1713,13 @@ const acoes={
   vinc:vinculos,convt:()=>convida('aluno'),conva:()=>convida('treinador'),cola:colaConvite,papel:trocaPapel,desv:desvincula,aluno:abreAluno,voltaal:voltaAlunos,mods:modelos,gmod:guardaModelo,priv:privacidade,enome:mudaNome,exclui:excluiConta,
   desc:iniciaDesc,dmais:()=>{if(desc&&!desc.acabou){desc.fim+=15000;guardaDesc();pintaDesc()}},dfim:paraDesc,
   entrar,sair,recarrega:()=>location.reload(),med:v=>{evoM=v;render();$(`.seg [data-v="${v}"]`).focus({preventScroll:true})},
-  tab:v=>{if(alvo&&v==='alunos'){voltaAlunos();return}aba=v;render();scrollTo(0,0);if(v==='alunos')carregaPainel()},dia:v=>{dia=v;verFalta=false;render();$(`.week [data-v="${v}"]`).focus({preventScroll:true})},
+  tab:v=>{if(alvo&&v==='alunos'){voltaAlunos();return}aba=v;verReg=30;render();scrollTo(0,0);if(v==='alunos')carregaPainel()},dia:v=>{dia=v;verFalta=false;render();$(`.week [data-v="${v}"]`).focus({preventScroll:true})},
   falta:()=>{verFalta=!verFalta;render();$('[data-a=falta]').focus({preventScroll:true})},
-  edia:editaDia,cop:copiaDia,monta:montaDia,organiza:organizaDia,confet:confereEtapas,aceitaet:()=>{$('#dlg').close();organizaDia()},rem:v=>muda(tira('exercicios',v),'Exercício removido',1),limpa:limpaDia,eex:v=>editaEx(v),nex:novoEx,ereg:v=>editaReg(v),ecor:(v,b)=>editaCardio(v,b.dataset.d),efor:v=>editaGarmin('forcas',v),eati:v=>editaGarmin('atividades',v),evot:v=>{
+  edia:editaDia,cop:copiaDia,monta:montaDia,organiza:organizaDia,confet:confereEtapas,aceitaet:()=>{$('#dlg').close();organizaDia()},mais:maisEx,rem:v=>{$('#dlg').close();muda(tira('exercicios',v),'Exercício removido',1)},limpa:limpaDia,eex:v=>editaEx(v),nex:novoEx,ereg:v=>editaReg(v),ecor:(v,b)=>editaCardio(v,b.dataset.d),efor:v=>editaGarmin('forcas',v),eati:v=>editaGarmin('atividades',v),evot:v=>{
     /* com "Todos" ligado, o primeiro toque isola o tipo; os seguintes somam ou tiram */
     evoT=!v?[]:evoT.includes(v)?evoT.filter(x=>x!==v):[...evoT,v];render();
     [...document.querySelectorAll('.chips button')].find(b=>b.dataset.v===v)?.focus({preventScroll:true})},per:escolhePeriodo,reg:v=>{const e=S.exercicios.find(x=>x.id===v);editaReg(null,{...e,nome:nomeHoje(e)})},troca:editaTroca,egui:editaGuia,gsync:sincGarmin,menu,
-  fecha:()=>$('#dlg').close(),
+  fecha:()=>$('#dlg').close(),maisreg:()=>{const n=verReg;verReg+=30;render();document.querySelectorAll('#m .card.log button')[n]?.focus({preventScroll:true})},
   xls:()=>{$('#dlg').close();excel()},
   bkp:()=>{$('#dlg').close();baixa(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),`backup-treino-${hoje()}.json`)},
   rest:()=>{$('#dlg').close();$('#file').click()},
@@ -1711,7 +1728,7 @@ const acoes={
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)acoes[b.dataset.a](b.dataset.v,b)});
 document.addEventListener('change',async e=>{
-  if(e.target.id==='fil'){filtro=e.target.value;render();$('#fil')?.focus()}
+  if(e.target.id==='fil'){filtro=e.target.value;verReg=30;render();$('#fil')?.focus()}
   /* a semana por etapas tem quatro sessões fixas */
   if(e.target.name==='obj'){const n=e.target.form.elements.dias,x=e.target.value==='etapas';n.disabled=x;if(x)n.value='4'}
   if(e.target.id==='dis'){evoD=e.target.value;render();$('#dis').focus()}
