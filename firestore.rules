@@ -38,14 +38,16 @@ service cloud.firestore {
           && data(request.resource.data.data) && request.resource.data.reps is list;
         allow delete: if dono(uid);
       }
-      /* peso, gordura e taxa basal: só a própria pessoa lê, nem o treinador. Uma por dia, com a data como id */
+      /* peso, gordura, taxa basal e medidas com fita: só a própria pessoa lê, nem o treinador. Uma por dia, com a data como id */
       match /medidas/{id} {
         function faixa(d, k, mn, mx) { return !(k in d) || (d[k] is number && d[k] >= mn && d[k] <= mx); }
         function medidaOk(d) {
-          return d.keys().hasOnly(['id', 'data', 'tipo', 'peso', 'gordura', 'basal', 'obs'])
-            && d.keys().hasAny(['peso', 'gordura', 'basal'])
+          return d.keys().hasOnly(['id', 'data', 'tipo', 'peso', 'gordura', 'basal', 'cintura', 'peito', 'braco', 'coxa', 'quadril', 'obs'])
+            && d.keys().hasAny(['peso', 'gordura', 'basal', 'cintura', 'peito', 'braco', 'coxa', 'quadril'])
             && data(d.data) && d.data == id && d.tipo == 'medida' && texto(d.obs, 5000)
-            && faixa(d, 'peso', 20, 400) && faixa(d, 'gordura', 2, 75) && faixa(d, 'basal', 500, 6000);
+            && faixa(d, 'peso', 20, 400) && faixa(d, 'gordura', 2, 75) && faixa(d, 'basal', 500, 6000)
+            && faixa(d, 'cintura', 40, 250) && faixa(d, 'peito', 40, 200) && faixa(d, 'braco', 10, 80)
+            && faixa(d, 'coxa', 20, 120) && faixa(d, 'quadril', 40, 250);
         }
         allow read, delete: if dono(uid);
         allow create, update: if dono(uid) && medidaOk(request.resource.data);

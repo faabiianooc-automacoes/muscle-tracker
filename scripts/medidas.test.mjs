@@ -29,3 +29,12 @@ test('editar apaga o campo em branco e mudar a data não duplica',()=>{
 test('resumo mostra só o que foi medido',()=>{
   assert.equal(resumoM({peso:82.4,basal:1850}),'82,4 kg, taxa basal 1.850 kcal');
 });
+test('peso e medidas com fita dividem o dia sem um apagar o outro',()=>{
+  const so={cintura:84,peito:null,braco:36,coxa:null,quadril:null},c={id:'2026-12-30',data:'2026-12-30',tipo:'medida',peso:82,obs:''};
+  const [dois]=poeMedida([c],null,'2026-12-30',so,'');
+  assert.deepEqual(dois,{...c,cintura:84,braco:36});
+  assert.deepEqual(poeMedida([dois],dois,'2026-12-30',{...so,braco:null},''),[{...c,cintura:84}]);
+  /* mudar a data das medidas deixa o peso no dia dele */
+  assert.deepEqual(poeMedida([dois],dois,'2026-12-20',so,''),[c,{id:'2026-12-20',data:'2026-12-20',tipo:'medida',cintura:84,braco:36,obs:''}]);
+  assert.equal(leMedida('cintura','84,5 cm'),84.5);
+});
