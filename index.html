@@ -92,7 +92,13 @@ dialog h2{font-size:1.25rem;margin-bottom:14px}
 .f .cs,.f.var .cu{display:none}.f.var .cs{display:grid}.f.var .sr{grid-column:span 3}.f.var .dt{grid-column:span 6}.f .leva.vs{grid-column:span 4;align-self:end;min-height:46px}
 .feitoh{font-size:.92rem;margin-top:8px;font-variant-numeric:tabular-nums}.feitoh b{color:var(--act)}
 .card .log h3{padding-top:10px}.card .log+.tip{margin-top:2px}
-.subs{margin-top:12px}.subs button{white-space:normal;overflow-wrap:anywhere}.subs small{display:block;font-size:.84rem;font-weight:400;color:var(--mut);font-variant-numeric:tabular-nums}
+.subs{margin-top:12px}.subs h3{font-size:1rem;margin-top:12px}.subs h3:first-child{margin-top:0}
+.mapa svg{display:block;width:100%;max-width:400px;margin:4px auto 0;-webkit-tap-highlight-color:transparent}.mapa text{font-size:13px;fill:var(--mut);text-anchor:middle}
+.pele{fill:var(--line);stroke:var(--line);stroke-width:7;stroke-linejoin:round}.neutro{fill:var(--card)}
+/* área invisível em volta de cada músculo, para o dedo acertar os pequenos */
+.perto{fill:transparent;stroke:transparent;stroke-width:16;cursor:pointer}
+.mus{fill:var(--edge);cursor:pointer;outline-offset:0}.mus path{stroke:var(--card);stroke-width:1.5;stroke-linejoin:round}.mus:hover,.mus:focus-visible,.mus[aria-pressed=true]{fill:var(--act)}
+.subs button{white-space:normal;overflow-wrap:anywhere}.subs small{display:block;font-size:.84rem;font-weight:400;color:var(--mut);font-variant-numeric:tabular-nums}
 #dt:focus{outline:none}
 input,select,textarea{width:100%;min-width:0;min-height:46px;border:1px solid var(--edge);border-radius:9px;background:var(--field);padding:9px 11px;font-size:16px;font-weight:400}
 textarea{resize:vertical;min-height:96px}
@@ -550,7 +556,7 @@ function vSemana(){
    ${f?`<p class="feitoh"><b>✓ Feito hoje:</b> ${esc(resumo(u)||'sem números')}</p>`:`<dl class="nums">${[['Séries',e.series],['Repetições',e.reps],['Descanso',e.descanso],['Intensidade',e.intensidade]].map(x=>`<div><dt>${x[0]}</dt><dd>${esc(x[1]||'–')}</dd></div>`).join('')}</dl>
    ${dica?`<p class="tip">${esc(dica)}</p>`:''}${u?`<p class="last"><b>Último (${dataBR(u.data).slice(0,5)}):</b> ${esc(resumo(u)||'sem números')}</p>`:sub?'<p class="last">Ainda sem carga registrada neste exercício.</p>':''}`}${f&&rec.semana?'':vProxima({...e,nome},u,rec)}
    <div class="act">${f?`<button data-a="ereg" data-v="${esc(u.id)}" aria-label="Corrigir registro de ${esc(nome)}">Corrigir</button>`:`<button class="p" data-a="reg" data-v="${esc(e.id)}" aria-label="Registrar ${esc(nome)}">Registrar</button>${botaoDescanso({...e,nome})}`}<span><button class="t" data-a="eex" data-v="${esc(e.id)}" aria-label="Editar ${esc(e.nome)}">Editar</button><button class="t d" data-a="rem" data-v="${esc(e.id)}" aria-label="Remover ${esc(e.nome)}">Remover</button></span></div></li>`}):'<p class="empty">Monte o treino deste dia por etapas, copie o de outro dia ou adicione os exercícios um a um.</p>'}
-  <div class="foot"><button class="p" data-a="eex">Adicionar exercício</button><button data-a="monta">Montar por etapas</button><button data-a="cop">Copiar de outro dia</button></div>${ex.length?`<div class="foot">${ex.every(e=>!e.etapa)?'<button class="t" data-a="organiza">Separar em etapas</button>':(n=>n?`<button class="t" data-a="confet">Conferir etapas (${n})</button>`:'')(foraDeEtapa(ex).length)}<button class="t d" data-a="limpa">Limpar exercícios do dia</button></div>`:''}${vPersonal()}`;
+  <div class="foot"><button class="p" data-a="nex">Adicionar exercício</button><button data-a="monta">Montar por etapas</button><button data-a="cop">Copiar de outro dia</button></div>${ex.length?`<div class="foot">${ex.every(e=>!e.etapa)?'<button class="t" data-a="organiza">Separar em etapas</button>':(n=>n?`<button class="t" data-a="confet">Conferir etapas (${n})</button>`:'')(foraDeEtapa(ex).length)}<button class="t d" data-a="limpa">Limpar exercícios do dia</button></div>`:''}${vPersonal()}`;
 }
 const SO_CORRIDA='#corridas#',SO_FORCA='#forcas#',SO_ATIV='#ativ#';
 /* nomes em português dos tipos do Garmin; um tipo novo, fora da lista, aparece com o nome original */
@@ -804,7 +810,7 @@ function colunas(g,sem,series,o){
   g.onpointerleave=e=>{if(e.pointerType==='mouse'){dc.hidden=true;mi.setAttribute('visibility','hidden')}};
 }
 function vGuia(){
-  return `<div class="top" style="margin-top:20px"><h2>Progressão e orientações</h2></div><ul class="list">${S.guia.map(g=>`<li class="card"><div class="log"><h3 style="padding-top:10px">${esc(g.tema)}</h3><button class="t" data-a="egui" data-v="${esc(g.id)}" aria-label="Editar ${esc(g.tema)}">Editar</button></div><p>${esc(g.texto)}</p></li>`).join('')}</ul><button data-a="egui">Adicionar orientação</button>`;
+  return `<div class="top" style="margin-top:20px"><h2>Progressão e orientações</h2></div><button data-a="nex" style="margin-top:8px">Ver exercícios por músculo</button><ul class="list">${S.guia.map(g=>`<li class="card"><div class="log"><h3 style="padding-top:10px">${esc(g.tema)}</h3><button class="t" data-a="egui" data-v="${esc(g.id)}" aria-label="Editar ${esc(g.tema)}">Editar</button></div><p>${esc(g.texto)}</p></li>`).join('')}</ul><button data-a="egui">Adicionar orientação</button>`;
 }
 /* campos: [nome, rótulo, valor, {t:tipo,c:classe,ph,op,req,im,list}] */
 function form(tit,campos,ok,extra=[],btn='Salvar',confere){
@@ -812,7 +818,7 @@ function form(tit,campos,ok,extra=[],btn='Salvar',confere){
   d.innerHTML=`<form><h2 id="dt">${esc(tit)}</h2><div class="f">${campos.map(([n,l,v,o={}])=>{
     const at=`name="${n}" ${o.req?'required':''} ${o.ph?`placeholder="${esc(o.ph)}"`:''} ${o.im?`inputmode="${o.im}"`:''} autocomplete="off"`;
     return `<label class="${o.c||''}">${esc(l)}${o.t==='area'?`<textarea ${at}>${esc(v)}</textarea>`:o.op?`<select ${at}>${o.op.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('')}</select>`:`<input type="${o.t||'text'}" value="${esc(v)}" ${o.list?'list="exs"':''} ${at}>`}</label>`}).join('')}</div>
-  <datalist id="exs">${[...new Set(S.exercicios.map(e=>e.nome))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+  <datalist id="exs">${[...new Set([...S.exercicios.map(e=>e.nome),...(campos.some(c=>c[3]?.list)?CATALOGO.flatMap(p=>p.v):[])])].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
   <div class="foot">${extra.map((x,i)=>`<button type="button" class="${x.c||''}" data-x="${i}" ${x.off?'disabled':''}>${esc(x.l)}</button>`).join('')}</div>
   <div class="foot"><button type="button" data-a="fecha">Cancelar</button><button class="p">${esc(btn)}</button></div></form>`;
   d.querySelector('form').onsubmit=ev=>{ev.preventDefault();const v={};new FormData(ev.target).forEach((x,k)=>v[k]=x.trim());
@@ -902,8 +908,14 @@ document.addEventListener('keydown',e=>{
   else if(l.some(x=>ordemEt(x)<ETAPAS.length)&&ETAPAS[o+d]){const n=l.find(x=>ordemEt(x)===o+d);foi=poeOrdem(id,ETAPAS[o+d][0],d>0&&n?n.id:null)}
   if(foi){const n=alcaDe(id);n?.focus({preventScroll:true});n?.closest('li').scrollIntoView({block:'nearest'})}
 });
-function editaEx(id){
-  const semEt='Sem etapa',e=S.exercicios.find(x=>x.id===id),v=e||{dia,series:'',reps:'',descanso:'',intensidade:'',nome:'',dica:''};
+/* campos já preenchidos para um exercício escolhido: os da ficha, se ele já está nela, ou os do catálogo */
+function sugereEx(nome){
+  const m=S.exercicios.find(x=>x.nome===nome),conhece=m||TIPO_EX.has(nome),{series,reps,descanso,intensidade,dica}=conhece?m||exEtapa(nome,''):{series:'',reps:'',descanso:'',intensidade:'',dica:''};
+  const l=doDia(dia),etapa=conhece&&l.some(e=>e.etapa)?etapasDe([...l,{nome,descanso,etapa:''}]).pop():'';
+  return {nome,series,reps,descanso,intensidade,dica,etapa};
+}
+function editaEx(id,nome=''){
+  const semEt='Sem etapa',e=S.exercicios.find(x=>x.id===id),v=e||{dia,series:'',reps:'',descanso:'',intensidade:'',nome:'',dica:'',...(nome&&!id?sugereEx(nome):{})};
   const viz=e?doDia(e.dia):[],i=viz.indexOf(e);
   /* os registros apontam para o exercício pelo nome: ao renomear, eles podem ir junto */
   const de0=v.nome,regs=e&&!alvo?S.registros.filter(r=>r.ex===de0):[],iguais=e?S.exercicios.filter(x=>x!==e&&x.nome===de0):[];let leva;
@@ -983,25 +995,60 @@ function confereEtapas(){
   d.showModal();
 }
 const limpaDia=()=>muda(()=>{S.exercicios=S.exercicios.filter(e=>e.dia!==dia);S.dias[dia].sessao=''},'Exercícios do dia removidos',1);
-/* troca só por hoje: primeiro os nomes parecidos com o da ficha, depois os feitos há menos tempo */
-function editaTroca(id){
-  const e=S.exercicios.find(x=>x.id===id),d=$('#dlg'),atual=nomeHoje(e),noDia=new Set([...doDia(e.dia).map(nomeHoje),e.nome]);
-  const chave=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),pal=t=>new Set(chave(t).split(/[^a-z0-9]+/).filter(x=>x.length>3)),alvo=pal(e.nome);
-  const ult=new Map();ordenados().forEach(r=>{if(!ult.has(r.ex))ult.set(r.ex,r)});
-  const ops=[...new Set([...S.exercicios.map(x=>x.nome),...ult.keys()])].filter(n=>!noDia.has(n))
-    .map(n=>({n,u:ult.get(n),p:[...pal(n)].filter(x=>alvo.has(x)).length})).sort((a,b)=>b.p-a.p||(b.u?.data||'').localeCompare(a.u?.data||'')||a.n.localeCompare(b.n,'pt'));
-  d.innerHTML=`<h2 id="dt" tabindex="-1">Trocar só por hoje</h2><p class="note" style="margin-bottom:12px">No lugar de ${esc(e.nome)}. A ficha não muda, e amanhã o exercício volta sozinho.</p>
-  ${atual!==e.nome?`<div class="menu" style="margin-bottom:12px"><button data-n="">Voltar para ${esc(e.nome)}</button></div>`:''}
-  <input id="busca" aria-label="Buscar ou escrever outro exercício" placeholder="Buscar ou escrever outro" autocomplete="off" maxlength="120">
-  <div class="menu subs"></div><div class="foot"><button data-a="fecha">Cancelar</button></div>`;
-  const cx=d.querySelector('.subs'),b=$('#busca');
-  const lista=()=>{const q=b.value.trim(),k=chave(q),l=ops.filter(o=>chave(o.n).includes(k)),ja=[...noDia].some(n=>chave(n)===k);
-    cx.innerHTML=l.map(o=>`<button data-n="${esc(o.n)}">${esc(o.n)}<small>${o.u?`Último (${dataBR(o.u.data).slice(0,5)}): ${esc(resumo(o.u)||'sem números')}`:'Sem carga registrada'}</small></button>`).join('')
-      +(!q||l.some(o=>chave(o.n)===k)?'':ja?'<p>Este exercício já está no treino deste dia.</p>':`<button data-n="${esc(q)}">Usar “${esc(q)}”<small>Exercício novo, sem histórico</small></button>`)};
-  b.oninput=lista;lista();
-  d.querySelectorAll('.menu').forEach(m=>m.onclick=ev=>{const x=ev.target.closest('[data-n]');if(!x)return;d.close();poeTroca(id,x.dataset.n);toast(x.dataset.n?'Trocado só por hoje':'De volta ao exercício da ficha')});
-  d.showModal();$('#dt').focus();d.scrollTop=0;
+/* ---------- mapa do corpo ----------
+   Desenho próprio. Só a metade direita é desenhada; a outra é o espelho dela. O contorno é o mesmo desenho com traço grosso. */
+const BRACO='M138 98C143 103 147 109 151 111C157 120 161 133 160 146C156 150 151 150 148 147C142 132 137 114 138 98Z',DELT='M135 66C148 66 157 76 157 92C157 99 154 105 151 108C145 101 138 94 131 88C128 80 129 70 135 66Z',ANTEB='M148 151C152 154 157 154 161 150C169 162 173 180 173 196L164 199C156 185 149 168 148 151Z';
+const FRENTE=[['Trapézio','M106 46C108 57 118 62 133 65L104 67L103 52Z'],['Ombros',DELT],['Peito','M102 70L128 69C126 79 129 88 135 94C131 107 116 113 102 106Z'],['Bíceps',BRACO],['Antebraço',ANTEB],
+  ['Abdômen','M102 110C112 115 124 114 131 106C133 126 129 148 129 166C122 181 111 190 102 192Z'],['Quadríceps','M131 171C140 186 143 210 140 236C139 252 136 263 132 272L116 272C114 246 118 216 119 192C124 186 128 179 131 171Z'],
+  ['Adutores','M102 196C107 195 112 192 116 190C115 212 112 236 112 262C105 244 102 220 102 196Z'],['Panturrilhas','M115 282C121 279 128 279 133 282C138 298 135 322 129 344L118 344C113 322 111 300 115 282Z']];
+const COSTAS=[['Trapézio','M100 44L106 46C108 57 118 62 133 65C122 76 112 98 100 122Z'],['Ombros',DELT],['Tríceps',BRACO],['Antebraço',ANTEB],
+  ['Costas','M124 78C126 90 132 96 136 101C139 122 132 144 122 157C112 150 105 140 101 127C112 110 118 94 124 78Z'],['Lombar','M101 132C106 146 113 156 124 162L130 174C118 175 108 177 101 181Z'],
+  ['Glúteos','M101 185C111 179 122 177 131 179C140 191 141 207 136 216C124 223 109 222 102 215Z'],['Posterior de coxa','M103 220C114 227 128 226 138 220C142 238 138 256 132 272L115 272C108 256 103 238 103 220Z'],['Panturrilhas','M114 281C121 277 128 277 134 281C141 297 137 320 129 344L118 344C111 320 108 297 114 281Z']];
+const EXTRA='M168 204m-5 0a5 10 0 1 0 12 0a5 10 0 1 0-12 0ZM118 350L129 350L135 364L118 364Z';
+function vMapa(sel){
+  const lado=(l,x,t)=>{const meio=l.map(([,d])=>`<path d="${d}"/>`).join('')+`<path d="${EXTRA}"/>`,esp='transform="matrix(-1 0 0 1 200 0)"';
+    return `<g transform="translate(${x} 0)"><g class="pele"><ellipse cx="100" cy="24" rx="13" ry="17"/><path d="M94 36H106V60H94Z"/>${meio}<g ${esp}>${meio}</g></g><ellipse class="neutro" cx="100" cy="24" rx="13" ry="17"/>
+    ${l.map(([g,d])=>`<g class="perto" data-g="${g}"><path d="${d}"/><path d="${d}" ${esp}/></g>`).join('')}${l.map(([g,d])=>`<g class="mus" data-g="${g}" role="button" tabindex="0" aria-label="${g}, ${t}" aria-pressed="${g===sel}"><path d="${d}"/><path d="${d}" ${esp}/></g>`).join('')}<text x="100" y="388">${t[0].toUpperCase()+t.slice(1)}</text></g>`};
+  return `<svg viewBox="22 0 356 394" role="group" aria-label="Mapa do corpo">${lado(FRENTE,0,'frente')}${lado(COSTAS,200,'costas')}</svg>`;
 }
+/* Escolher um exercício: busca pelo nome, grupo muscular, mapa do corpo e, com ref, sugestões do mesmo propósito. */
+function escolheEx({titulo,nota='',topo='',ref=null,fora=()=>false,tem=()=>false,aviso='',ok}){
+  const d=$('#dlg'),ult=new Map();ordenados().forEach(r=>{if(!ult.has(r.ex))ult.set(r.ex,r)});
+  const cat=catalogoCom(new Set([...S.exercicios.map(x=>x.nome),...ult.keys()]),n=>ult.get(n)?.data||''),p=ref&&propositoDe(ref);
+  let grupo=p?'=':'',aberto=!ref;
+  d.innerHTML=`<h2 id="dt" tabindex="-1">${esc(titulo)}</h2>${nota?`<p class="note" style="margin-bottom:12px">${esc(nota)}</p>`:''}${topo}
+  <div class="f"><label>Buscar pelo nome<input id="busca" placeholder="Ex.: remada, polia, halteres" autocomplete="off" maxlength="120"></label>
+  <label>Grupo muscular<select id="grp">${opcoes([...(p?[['=','Mesmo propósito']]:[]),['','Todos os músculos'],...GRUPOS_CAT.map(g=>[g,g])],grupo)}</select></label></div>
+  <button type="button" class="t" id="vmapa" aria-expanded="false" style="margin:6px 0 0 -10px"></button><div id="mapa" class="mapa"></div>
+  <div class="menu subs" aria-live="off"></div><div class="foot"><button data-a="fecha">Cancelar</button></div>`;
+  const cx=d.querySelector('.subs'),b=$('#busca'),sel=$('#grp'),mp=$('#mapa'),bm=$('#vmapa');
+  const lista=()=>{
+    const q=b.value.trim(),k=chave(q),l=secoesDe(cat,{grupo,busca:q,ref,fora}),tudo=l.flatMap(s=>s.itens);
+    mp.hidden=!aberto;bm.textContent=aberto?'Esconder o mapa do corpo':'Escolher no mapa do corpo';bm.setAttribute('aria-expanded',aberto);
+    if(aberto)mp.innerHTML=vMapa(grupo==='='?p.grupo:grupo);
+    const espera=aberto&&!grupo&&!q;
+    cx.innerHTML=espera?'<p>Toque num músculo para ver os exercícios dele.</p>':l.map(s=>`<h3>${esc(s.titulo)}</h3>${s.nota?`<p>${esc(s.nota)}</p>`:''}`+s.itens.map(({n})=>{const u=ult.get(n),x=[tem(n)?'Já está neste dia':'',u?`Último (${dataBR(u.data).slice(0,5)}): ${resumo(u)||'sem números'}`:''].filter(Boolean).join('. ');
+      return `<button data-n="${esc(n)}">${esc(n)}${x?`<small>${esc(x)}</small>`:''}</button>`}).join('')).join('')
+      +(!q?(l.length?'':'<p>Nenhum exercício para mostrar aqui.</p>'):tudo.some(o=>chave(o.n)===k)?'':fora(q)?`<p>${esc(aviso)}</p>`:`${l.length?'':'<p>Nada encontrado com essa busca.</p>'}<button data-n="${esc(q)}">Usar “${esc(q)}”<small>${ult.has(q)?'Você já registrou este exercício':'Exercício novo, sem histórico'}</small></button>`)};
+  b.oninput=lista;
+  sel.onchange=()=>{grupo=sel.value;aberto=false;lista()};
+  bm.onclick=()=>{aberto=!aberto;lista()};
+  const toca=ev=>{const g=ev.target.closest('[data-g]')?.dataset.g;if(!g)return;grupo=sel.value=g;aberto=false;lista();sel.focus({preventScroll:true});sel.closest('label').scrollIntoView({block:'start'})};
+  mp.onclick=toca;mp.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();toca(ev)}};
+  d.querySelectorAll('.menu').forEach(m=>m.onclick=ev=>{const x=ev.target.closest('[data-n]');if(!x)return;d.close();ok(x.dataset.n)});
+  lista();d.showModal();$('#dt').focus();d.scrollTop=0;
+}
+/* troca só por hoje: primeiro os exercícios com o mesmo propósito do que está na ficha */
+function editaTroca(id){
+  const e=S.exercicios.find(x=>x.id===id),atual=nomeHoje(e),noDia=new Set([...doDia(e.dia).map(nomeHoje),e.nome].map(semNota));
+  escolheEx({titulo:'Trocar só por hoje',nota:`No lugar de ${e.nome}. A ficha não muda, e amanhã o exercício volta sozinho.`,
+    topo:atual!==e.nome?`<div class="menu" style="margin-bottom:12px"><button data-n="">Voltar para ${esc(e.nome)}</button></div>`:'',
+    ref:e.nome,fora:n=>noDia.has(semNota(n)),aviso:'Este exercício já está no treino deste dia.',
+    ok:n=>{poeTroca(id,n);toast(n?'Trocado só por hoje':'De volta ao exercício da ficha')}});
+}
+/* exercício novo: escolhe no catálogo e depois confere séries, repetições e etapa */
+const novoEx=()=>{const noDia=new Set(doDia(dia).map(e=>semNota(e.nome)));
+  escolheEx({titulo:'Escolher exercício',tem:n=>noDia.has(semNota(n)),ok:n=>editaEx(null,n)})};
 const MAXS=12;
 function editaReg(id,ex){
   const r=S.registros.find(x=>x.id===id),v=r||{data:hoje(),ex:ex?ex.nome:'',obs:''};
@@ -1261,11 +1308,103 @@ const GRUPOS={
   'Tríceps':[{t:'i',v:['Tríceps na corda']}],
   Antebraço:[{t:'i',v:['Flexão de punho']},{t:'i',v:['Extensão de punho']},{t:'i',v:['Rosca inversa'],op:1},{t:'k',v:["Farmer's walk"],op:1}],
   Pernas:[{t:'c',v:['Leg press','Agachamento']},{t:'c',v:['Levantamento terra romeno com halteres']},{t:'i',v:['Cadeira extensora']},{t:'i',v:['Mesa flexora']},{t:'i',v:['Panturrilha em pé ou sentado']}]};
+/* ---------- catálogo de exercícios ----------
+   Lista e textos próprios. Cada linha é um propósito: [grupo, propósito, tipo, também trabalha, exercícios].
+   Tipo: c = composto, i = isolador, k = nem um nem outro. Depois de ~ vêm outros nomes, usados só na busca. */
+const CATALOGO=[
+['Peito','Supino inclinado','c',['Ombros','Tríceps'],['Supino inclinado com halteres','Supino inclinado com barra','Supino inclinado na máquina','Supino inclinado no Smith','Flexão de braço com os pés elevados']],
+['Peito','Supino reto','c',['Ombros','Tríceps'],['Supino reto com barra','Supino reto com halteres','Supino reto na máquina~chest press','Supino convergente~máquina articulada','Supino reto no Smith','Supino na polia','Flexão de braço~push up apoio']],
+['Peito','Supino declinado e paralelas','c',['Tríceps'],['Supino declinado com barra','Supino declinado com halteres','Supino declinado na máquina','Paralelas com o tronco inclinado~mergulho dips','Paralelas no gráviton~mergulho assistido']],
+['Peito','Crucifixo','i',[],['Crucifixo na máquina~voador peck deck','Crossover na polia~cross over','Crossover na polia baixa','Crossover na polia alta','Crucifixo com halteres','Crucifixo inclinado com halteres','Crucifixo na polia, deitado']],
+['Ombros','Desenvolvimento','c',['Tríceps'],['Desenvolvimento na máquina','Desenvolvimento com halteres','Desenvolvimento com barra~militar','Desenvolvimento no Smith','Desenvolvimento Arnold','Desenvolvimento com halteres, em pé']],
+['Ombros','Elevação lateral','i',[],['Elevação lateral com halteres','Elevação lateral na polia','Elevação lateral na máquina','Elevação lateral sentado','Elevação lateral inclinada com halter','Elevação lateral com elástico']],
+['Ombros','Elevação frontal','i',[],['Elevação frontal com halteres','Elevação frontal na polia','Elevação frontal com barra','Elevação frontal com anilha']],
+['Ombros','Deltoide posterior','i',['Trapézio'],['Crucifixo inverso na máquina~voador inverso peck deck','Crucifixo inverso com halteres','Crucifixo inverso na polia','Face pull','Crucifixo inverso no banco inclinado']],
+['Ombros','Rotação do ombro','i',[],['Rotação externa na polia~manguito rotador','Rotação externa com elástico~manguito rotador','Rotação externa com halter, deitado~manguito rotador','Rotação interna na polia~manguito rotador']],
+['Costas','Puxada vertical','c',['Bíceps'],['Puxada alta~pulldown frente','Puxada alta com pegada aberta~pulldown','Puxada alta com pegada neutra~pulldown triângulo','Puxada alta com pegada supinada~pulldown','Puxada alta unilateral~pulldown','Puxada na máquina articulada','Barra fixa~pull up','Barra fixa com pegada supinada~chin up','Barra fixa no gráviton~assistida']],
+['Costas','Remada','c',['Bíceps','Trapézio'],['Remada com apoio no peito','Remada baixa~polia triângulo','Remada curvada com barra','Remada curvada com halteres','Remada unilateral com halter~serrote','Remada cavalinho~barra T','Remada na máquina','Remada unilateral na polia','Remada invertida na barra~peso do corpo']],
+['Costas','Puxada com braços estendidos','i',[],['Pullover na polia~pulldown braços estendidos','Pullover com halter','Pullover na máquina']],
+['Trapézio','Encolhimento','i',[],['Encolhimento com halteres','Encolhimento com barra','Encolhimento na máquina','Encolhimento no Smith','Encolhimento na polia']],
+['Trapézio','Remada alta','c',['Ombros'],['Remada alta na polia','Remada alta com barra','Remada alta com halteres']],
+['Bíceps','Rosca','i',['Antebraço'],['Rosca direta~barra','Rosca direta com barra W','Rosca direta na polia','Rosca alternada com halteres','Rosca inclinada com halteres','Rosca Scott~banco','Rosca Scott na máquina','Rosca concentrada','Rosca na polia, de costas~bayesian']],
+['Bíceps','Rosca martelo','i',['Antebraço'],['Rosca martelo','Rosca martelo na polia com corda','Rosca martelo cruzada','Rosca martelo no banco Scott']],
+['Tríceps','Extensão na polia','i',[],['Tríceps na corda~polia pushdown','Tríceps na barra~polia pushdown','Tríceps na polia, unilateral','Tríceps na polia com pegada supinada~inversa','Tríceps coice com halter','Tríceps coice na polia','Tríceps na máquina']],
+['Tríceps','Tríceps testa e francês','i',[],['Tríceps testa com barra','Tríceps testa com halteres','Tríceps testa na polia','Tríceps francês com halter~acima da cabeça','Tríceps francês na polia~acima da cabeça corda','Tríceps francês unilateral~acima da cabeça']],
+['Tríceps','Empurrar com foco no tríceps','c',['Peito','Ombros'],['Supino fechado com barra','Supino fechado no Smith','Mergulho no banco','Mergulho na máquina','Paralelas com o tronco ereto~mergulho dips','Flexão de braço diamante~fechada']],
+['Antebraço','Flexão de punho','i',[],['Flexão de punho~rosca punho','Flexão de punho com halteres','Flexão de punho na polia','Flexão de punho por trás do corpo']],
+['Antebraço','Extensão de punho','i',[],['Extensão de punho~rosca punho inversa','Extensão de punho com halteres','Extensão de punho na polia']],
+['Antebraço','Rosca inversa','i',['Bíceps'],['Rosca inversa~pronada','Rosca inversa com barra W~pronada','Rosca inversa na polia~pronada']],
+['Antebraço','Força de pegada','k',['Trapézio'],["Farmer's walk~caminhada do fazendeiro",'Suspensão na barra','Pinça com anilhas']],
+['Quadríceps','Agachamento e leg press','c',['Glúteos'],['Leg press','Leg press horizontal','Agachamento~livre barra','Agachamento no Smith','Agachamento hack~máquina','Agachamento frontal','Agachamento goblet~halter kettlebell','Agachamento pêndulo~máquina','Agachamento no belt squat~cinto']],
+['Quadríceps','Uma perna de cada vez','c',['Glúteos'],['Agachamento búlgaro com halteres','Agachamento búlgaro no Smith','Afundo com halteres','Afundo no Smith','Passada com halteres~avanço caminhando','Afundo para trás~recuo','Subida no banco~step up','Leg press unilateral']],
+['Quadríceps','Extensão de joelho','i',[],['Cadeira extensora','Cadeira extensora unilateral','Extensão de joelho na polia','Extensão de joelho com caneleira','Agachamento sissy']],
+['Posterior de coxa','Terra e stiff','c',['Glúteos','Lombar'],['Levantamento terra romeno com halteres','Levantamento terra romeno com barra','Levantamento terra','Levantamento terra sumô','Levantamento terra na barra hexagonal','Stiff com barra','Stiff com halteres','Stiff unilateral','Stiff no Smith','Bom dia com barra~good morning']],
+['Posterior de coxa','Flexão de joelho','i',[],['Mesa flexora','Cadeira flexora','Flexora em pé, unilateral','Flexora com bola suíça','Flexora com caneleira','Flexora na polia','Flexão nórdica']],
+['Glúteos','Elevação pélvica','c',['Posterior de coxa'],['Elevação pélvica com barra~hip thrust','Elevação pélvica na máquina~hip thrust','Elevação pélvica no Smith~hip thrust','Elevação pélvica unilateral','Ponte de glúteos no chão']],
+['Glúteos','Coice de glúteo','i',[],['Coice de glúteo na polia','Coice de glúteo na máquina','Coice de glúteo com caneleira~quatro apoios','Extensão de quadril no banco']],
+['Glúteos','Abrir as pernas','i',[],['Cadeira abdutora','Abdução de quadril na polia','Abdução de quadril deitado, com caneleira','Caminhada lateral com elástico']],
+['Adutores','Fechar as pernas','i',[],['Cadeira adutora','Adução de quadril na polia','Adução de quadril deitado, com caneleira','Prancha copenhague']],
+['Panturrilhas','Elevação dos calcanhares','i',[],['Panturrilha em pé na máquina~gêmeos','Panturrilha sentado na máquina~sóleo','Panturrilha no leg press','Panturrilha no Smith','Panturrilha em pé com halter, unilateral','Panturrilha em pé no degrau']],
+['Panturrilhas','Frente da canela','i',[],['Tibial anterior com elástico','Tibial anterior na máquina','Tibial anterior em pé, na parede']],
+['Abdômen','Abdominal','i',[],['Abdominal no chão~crunch supra','Abdominal na máquina','Abdominal na polia, ajoelhado~crunch corda','Abdominal no banco declinado','Abdominal na bola suíça','Abdominal remador']],
+['Abdômen','Elevação de pernas','i',[],['Elevação de pernas na barra~infra','Elevação de joelhos na paralela~infra','Elevação de pernas deitado~infra','Abdominal infra no banco']],
+['Abdômen','Tronco firme','i',['Lombar'],['Prancha','Roda abdominal~rolinho','Inseto morto~dead bug','Escalador~mountain climber']],
+['Abdômen','Lateral do abdômen','i',[],['Prancha lateral','Abdominal oblíquo no chão','Abdominal bicicleta','Rotação russa~russian twist','Lenhador na polia~rotação de tronco','Pallof na polia~press anti-rotação','Flexão lateral com halter']],
+['Lombar','Extensão da coluna','i',['Glúteos'],['Extensão lombar no banco~hiperextensão banco romano','Extensão lombar na máquina','Super-homem no chão','Perdigueiro~bird dog']],
+['Corpo inteiro','Potência e fôlego','k',[],['Balanço com kettlebell~swing','Thruster~agachamento com desenvolvimento','Levantamento turco','Metida ao peito com barra~clean','Arremesso com barra~clean and jerk','Arranco com barra~snatch','Burpee','Corda naval','Empurrar trenó','Arremesso de bola na parede~wall ball']]
+].map(([grupo,nome,t,junto,v])=>({grupo,nome,t,junto,v:v.map(x=>x.split('~')[0]),busca:v.map(x=>x.replace('~',' '))}));
+const chave=t=>String(t??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const GRUPOS_CAT=[...new Set(CATALOGO.map(p=>p.grupo))],PROP_EX=new Map(CATALOGO.flatMap(p=>p.v.map(n=>[chave(n),p])));
+/* Propósito de um exercício escrito de outro jeito, pelo nome. A ordem importa: vale a primeira regra que serve. */
+const REGRAS=[[/farmer|fazendeiro|pinca|suspensao|hand ?grip/,'Força de pegada'],
+  [/kettlebell swing|balanco|thruster|\bturco\b|\bclean\b|metida|arremesso|arranco|snatch|burpee|corda naval|\btreno\b|wall ?ball/,'Potência e fôlego'],
+  [/manguito|rotacao (externa|interna)/,'Rotação do ombro'],[/panturrilha|gemeos|soleo/,'Elevação dos calcanhares'],[/tibial/,'Frente da canela'],
+  [/abduc|abdutora|caminhada lateral/,'Abrir as pernas'],[/\baduc|\badutora|copenh/,'Fechar as pernas'],
+  [/prancha lateral|obliqu|bicicleta|\brussa|twist|lenhador|pallof|rotacao de tronco|flexao lateral/,'Lateral do abdômen'],
+  [/infra|elevacao de (perna|joelho)/,'Elevação de pernas'],[/prancha|roda abdominal|dead ?bug|inseto|escalador/,'Tronco firme'],[/abdominal|crunch|abdomen/,'Abdominal'],
+  [/lombar|hiperextensao|super.?homem|bird ?dog|perdigueiro|extensao de (tronco|coluna)/,'Extensão da coluna'],
+  [/pelvica|hip ?thrust|\bponte\b/,'Elevação pélvica'],[/gluteo|extensao de quadril|quatro apoios/,'Coice de glúteo'],
+  [/flexora|flexao (de joelho|nordica)/,'Flexão de joelho'],[/extensora|extensao de joelho|sissy/,'Extensão de joelho'],
+  [/\bterra\b|stiff|romeno|good ?morning|bom dia/,'Terra e stiff'],
+  [/bulgaro|afundo|\bavanco|passada|step ?up|subida no banco|pistol|leg ?press unilateral/,'Uma perna de cada vez'],[/agachamento|leg ?press|\bhack\b|squat/,'Agachamento e leg press'],
+  [/supino fechado|mergulho (no banco|na maquina)|triceps (no )?banco|ereto|diamante/,'Empurrar com foco no tríceps'],[/frances|testa|acima da cabeca/,'Tríceps testa e francês'],[/tric[ei]|coice/,'Extensão na polia'],
+  [/(extensao|rosca).*punho.*invers|extensao de punho/,'Extensão de punho'],[/punho/,'Flexão de punho'],[/rosca (inversa|pronada)/,'Rosca inversa'],[/martelo/,'Rosca martelo'],[/rosca|bicep/,'Rosca'],
+  [/encolhimento/,'Encolhimento'],[/remada alta/,'Remada alta'],[/invers[oa] |inverso$|face ?pull|posterior/,'Deltoide posterior'],
+  [/elevac\w* lateral/,'Elevação lateral'],[/elevac\w* frontal/,'Elevação frontal'],[/desenvolvimento|militar|arnold/,'Desenvolvimento'],
+  [/pull ?over|bracos estendidos/,'Puxada com braços estendidos'],[/puxada|pull ?(down|up)|barra fixa|^graviton/,'Puxada vertical'],[/remada|serrote|cavalinho/,'Remada'],
+  [/crucifixo|cross ?over|voador|peck/,'Crucifixo'],[/declinad|paralela|mergulho/,'Supino declinado e paralelas'],[/supino.*inclinad|pes elevados/,'Supino inclinado'],
+  [/supino|flex(ao|oes) de braco|chest ?press/,'Supino reto']];
+const propRegra=nome=>{const k=chave(nome),r=REGRAS.find(x=>x[0].test(k));return r?CATALOGO.find(p=>p.nome===r[1]):null};
+const propositoDe=nome=>PROP_EX.get(chave(nome))||propRegra(nome);
+/* sem o que está entre parênteses: "Puxada alta (pegada confortável)" é o mesmo exercício que "Puxada alta" */
+const semNota=n=>chave(n.replace(/\([^)]*\)/g,'')).replace(/\s+/g,' ');
+/* Junta os exercícios da pessoa (meus) aos do catálogo, no propósito de cada um. O que ela já fez vem primeiro. */
+function catalogoCom(meus,data=()=>''){
+  const sobra=[],l=CATALOGO.map(p=>({p,itens:p.v.map((n,i)=>({n,busca:p.busca[i]}))}));
+  meus.forEach(n=>{const k=chave(n),p=propositoDe(n),s=p&&l.find(x=>x.p===p),ja=s?.itens.find(x=>chave(x.n)===k);
+    if(ja)ja.n=n;else(s?s.itens:sobra).push({n,busca:n})});
+  const ordena=a=>a.map((x,i)=>({...x,i,d:data(x.n)})).sort((a,b)=>b.d.localeCompare(a.d)||a.i-b.i);
+  const out=l.map(s=>({p:s.p,itens:ordena(s.itens)}));if(sobra.length)out.push({p:null,itens:ordena(sobra)});return out;
+}
+/* Seções a mostrar. grupo: '' = todos; '=' = sugestões para o exercício ref; ou um grupo muscular. Buscando, as sugestões dão lugar a tudo. */
+function secoesDe(cat,{grupo='',busca='',ref=null,fora=()=>false}){
+  const pal=chave(busca).split(/[^a-z0-9]+/).filter(x=>!['de','da','do','com','na','no','em','para','e','a','o'].includes(x)).map(x=>x.length>4?x.replace(/s$/,''):x).filter(Boolean),p=grupo==='='&&ref?propositoDe(ref):null;
+  const sec=(s,titulo,nota='')=>({titulo,nota,itens:s.itens.filter(x=>{if(fora(x.n))return false;const t=chave([x.n,x.busca,s.p?.grupo,s.p?.nome].join(' '));return pal.every(w=>t.includes(w))})});
+  const tb=s=>s.p.junto.length?'Também trabalha '+juntaNomes(s.p.junto.map(x=>x.toLowerCase()))+'.':'',com=cat.filter(s=>s.p),resto=cat.filter(s=>!s.p).map(s=>sec(s,'Outros que você já usa'));
+  let l;
+  if(p&&!pal.length){
+    const irmaos=com.filter(s=>s.p!==p&&s.p.grupo===p.grupo),mesmos=irmaos.filter(s=>s.p.t===p.t);
+    l=[...com.filter(s=>s.p===p).map(s=>sec(s,'Mesmo propósito: '+p.nome.toLowerCase(),tb(s))),...(mesmos.length?mesmos:irmaos).map(s=>sec(s,`Também de ${p.grupo.toLowerCase()}: ${s.p.nome.toLowerCase()}`))];
+  }else if(grupo&&grupo!=='=')l=[...com.filter(s=>s.p.grupo===grupo).map(s=>sec(s,s.p.nome,tb(s))),
+    ...com.filter(s=>s.p.junto.includes(grupo)).map(s=>sec(s,s.p.nome,`O foco é ${s.p.grupo.toLowerCase()}, e também trabalha ${grupo.toLowerCase()}.`))];
+  else l=[...com.map(s=>sec(s,s.p.nome===s.p.grupo?s.p.nome:`${s.p.grupo}: ${s.p.nome.toLowerCase()}`)),...resto];
+  return l.filter(s=>s.itens.length);
+}
 const NUM_C=['3','8–12','120–180 s','1–3 RIR'],NUM_I=['2','10–15','60–90 s','1–2 RIR'],NUM_K=['2','','60–90 s',''];
-const TIPO_EX=new Map([...Object.values(GRUPOS).flat().flatMap(x=>x.v.map(n=>[n,x.t])),...Object.values(DIVISOES).flat().flatMap(([,[,...l]])=>l.map(([t,n])=>[n,t]))]);
+const TIPO_EX=new Map([...CATALOGO.flatMap(p=>p.v.map(n=>[n,p.t])),...Object.values(GRUPOS).flat().flatMap(x=>x.v.map(n=>[n,x.t])),...Object.values(DIVISOES).flat().flatMap(([,[,...l]])=>l.map(([t,n])=>[n,t]))]);
 function exEtapa(nome,etapa){
   const m=PADRAO.exercicios.find(x=>x.nome===nome),[series,reps,descanso,intensidade]=m?[m.series,m.reps,m.descanso,m.intensidade]:{c:NUM_C,k:NUM_K}[TIPO_EX.get(nome)]||NUM_I;
-  return {id:uid(),dia,nome,series,reps,descanso,intensidade,dica:m?.dica||(TIPO_EX.get(nome)==='k'?'Defina a distância ou o tempo de cada série.':''),etapa};
+  return {id:uid(),dia,nome,series,reps:/^(prancha|escalador)/i.test(nome)?'20–40 s':reps,descanso,intensidade,dica:m?.dica||(TIPO_EX.get(nome)==='k'?'Defina as repetições, a distância ou o tempo de cada série.':''),etapa};
 }
 /* Tipo de um exercício: o do catálogo; fora dele, pelo nome; se o nome não diz, composto é o que descansa 90 s ou mais. */
 function tipoDe(e){
@@ -1559,7 +1698,7 @@ const acoes={
   entrar,sair,recarrega:()=>location.reload(),med:v=>{evoM=v;render();$(`.seg [data-v="${v}"]`).focus({preventScroll:true})},
   tab:v=>{if(alvo&&v==='alunos'){voltaAlunos();return}aba=v;render();scrollTo(0,0);if(v==='alunos')carregaPainel()},dia:v=>{dia=v;verFalta=false;render();$(`.week [data-v="${v}"]`).focus({preventScroll:true})},
   falta:()=>{verFalta=!verFalta;render();$('[data-a=falta]').focus({preventScroll:true})},
-  edia:editaDia,cop:copiaDia,monta:montaDia,organiza:organizaDia,confet:confereEtapas,aceitaet:()=>{$('#dlg').close();organizaDia()},rem:v=>muda(tira('exercicios',v),'Exercício removido',1),limpa:limpaDia,eex:editaEx,ereg:v=>editaReg(v),ecor:(v,b)=>editaCardio(v,b.dataset.d),efor:v=>editaGarmin('forcas',v),eati:v=>editaGarmin('atividades',v),evot:v=>{
+  edia:editaDia,cop:copiaDia,monta:montaDia,organiza:organizaDia,confet:confereEtapas,aceitaet:()=>{$('#dlg').close();organizaDia()},rem:v=>muda(tira('exercicios',v),'Exercício removido',1),limpa:limpaDia,eex:v=>editaEx(v),nex:novoEx,ereg:v=>editaReg(v),ecor:(v,b)=>editaCardio(v,b.dataset.d),efor:v=>editaGarmin('forcas',v),eati:v=>editaGarmin('atividades',v),evot:v=>{
     /* com "Todos" ligado, o primeiro toque isola o tipo; os seguintes somam ou tiram */
     evoT=!v?[]:evoT.includes(v)?evoT.filter(x=>x!==v):[...evoT,v];render();
     [...document.querySelectorAll('.chips button')].find(b=>b.dataset.v===v)?.focus({preventScroll:true})},per:escolhePeriodo,reg:v=>{const e=S.exercicios.find(x=>x.id===v);editaReg(null,{...e,nome:nomeHoje(e)})},troca:editaTroca,egui:editaGuia,gsync:sincGarmin,menu,
