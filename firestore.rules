@@ -38,6 +38,18 @@ service cloud.firestore {
           && data(request.resource.data.data) && request.resource.data.reps is list;
         allow delete: if dono(uid);
       }
+      /* peso, gordura e taxa basal: só a própria pessoa lê, nem o treinador. Uma por dia, com a data como id */
+      match /medidas/{id} {
+        function faixa(d, k, mn, mx) { return !(k in d) || (d[k] is number && d[k] >= mn && d[k] <= mx); }
+        function medidaOk(d) {
+          return d.keys().hasOnly(['id', 'data', 'tipo', 'peso', 'gordura', 'basal', 'obs'])
+            && d.keys().hasAny(['peso', 'gordura', 'basal'])
+            && data(d.data) && d.data == id && d.tipo == 'medida' && texto(d.obs, 5000)
+            && faixa(d, 'peso', 20, 400) && faixa(d, 'gordura', 2, 75) && faixa(d, 'basal', 500, 6000);
+        }
+        allow read, delete: if dono(uid);
+        allow create, update: if dono(uid) && medidaOk(request.resource.data);
+      }
       /* fichas que o treinador guarda para reaproveitar */
       match /modelos/{id} {
         allow read, delete: if dono(uid);
