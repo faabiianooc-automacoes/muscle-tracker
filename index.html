@@ -250,7 +250,7 @@ function juntaNuvem(n=nuvem){
   return {...copia(n.ficha),registros:t.filter(r=>!['corrida','forca','atividade'].includes(r.tipo)),corridas:so('corrida'),forcas:so('forca'),atividades:so('atividade'),medidas:Object.values(copia(n.meds||{})).sort((a,b)=>a.id<b.id?-1:1),sono:Object.values(copia(n.sono||{})).filter(x=>x.tempoS>0).sort((a,b)=>a.data<b.data?-1:1)};
 }
 const lancados=o=>[...o.registros,...(o.corridas||[]),...(o.forcas||[]),...(o.atividades||[])];
-/* peso, gordura e taxa basal ficam em coleção própria, que o treinador não lê; o id é a data, uma medida por dia */
+/* peso, gordura, taxa basal e medidas com fita ficam em coleção própria, que o treinador não lê; o id é a data, uma medida por dia */
 /* o sono só é gravado pela sincronização do Garmin: o app lê e mostra, então fica fora de difere e envia */
 const comMedidas=o=>[...lancados(o),...(o.medidas||[])], ehMedida=id=>/^\d{4}-\d\d-\d\d$/.test(id);
 function difere(a,b){
@@ -593,9 +593,9 @@ function vRegistro(){
   const linhaC=c=>`<div class="card log" style="margin-bottom:8px"><div><h3>${esc(c.titulo||'Corrida')}</h3><p>${esc(resumoC(c))}</p>${c.origem==='garmin'?'<p class="tip">Importada do Garmin</p>':''}${c.obs?`<p class="tip">${esc(c.obs)}</p>`:''}</div><button class="t" data-a="ecor" data-v="${esc(c.id)}" aria-label="Editar corrida de ${dataBR(c.data)}">Editar</button></div>`;
   const linhaF=c=>`<div class="card log" style="margin-bottom:8px"><div><h3>${esc(c.titulo||'Musculação')}</h3><p>${esc(resumoF(c))}</p><p class="tip">Sessão de força importada do Garmin</p>${c.obs?`<p class="tip">${esc(c.obs)}</p>`:''}</div><button class="t" data-a="efor" data-v="${esc(c.id)}" aria-label="Editar sessão de força de ${dataBR(c.data)}">Editar</button></div>`;
   const linhaA=c=>`<div class="card log" style="margin-bottom:8px"><div><h3>${esc(c.titulo||esporteDe(c))}</h3><p>${esc(resumoA(c))}</p>${c.origem==='garmin'?`<p class="tip">${esc(esporteDe(c))}, do Garmin</p>`:''}${c.obs?`<p class="tip">${esc(c.obs)}</p>`:''}</div><button class="t" data-a="${c.origem==='manual'?'ecor':'eati'}" data-v="${esc(c.id)}" aria-label="Editar ${esc(esporteDe(c))} de ${dataBR(c.data)}">Editar</button></div>`;
-  const linhaM=m=>`<div class="card log" style="margin-bottom:8px"><div><h3>${m.peso==null?'Medidas do corpo':'Peso'}</h3><p>${esc(resumoM(m))}</p>${m.obs?`<p class="tip">${esc(m.obs)}</p>`:''}</div><button class="t" data-a="emed" data-v="${esc(m.id)}" aria-label="Editar medidas de ${dataBR(m.data)}">Editar</button></div>`;
+  const linhaM=m=>`<div class="card log" style="margin-bottom:8px"><div><h3>${!temGrupo(m,'cm')?'Peso':temGrupo(m,'peso')?'Peso e medidas':'Medidas do corpo'}</h3><p>${esc(resumoM(m))}</p>${m.obs?`<p class="tip">${esc(m.obs)}</p>`:''}</div><button class="t" data-a="emed" data-v="${esc(m.id)}" aria-label="Editar medidas de ${dataBR(m.data)}">Editar</button></div>`;
   const linhaR=r=>`<div class="card log" style="margin-bottom:8px"><div><h3>${esc(r.ex)}</h3><p>${esc(resumo(r))}</p>${r.obs?`<p class="tip">${esc(r.obs)}</p>`:''}</div><button class="t" data-a="ereg" data-v="${esc(r.id)}" aria-label="Editar registro de ${esc(r.ex)}">Editar</button></div>`;
-  return `<div class="top" style="margin-top:20px"><h2>Registro</h2></div><div class="par" style="margin-bottom:14px"><button class="p" data-a="ereg">Nova carga</button><button class="p" data-a="ecor">Novo cardio</button>${comCorpo()?'<button class="p" data-a="emed">Novo peso</button>':''}${legado||souDono()?`<button data-a="gsync" ${gRodando?'disabled':''}>${gRodando?'Sincronizando…':'Sincronizar Garmin'}</button>`:''}</div>`+
+  return `<div class="top" style="margin-top:20px"><h2>Registro</h2></div><div class="par" style="margin-bottom:14px"><button class="p" data-a="ereg">Nova carga</button><button class="p" data-a="ecor">Novo cardio</button>${comCorpo()?'<button class="p" data-a="emed">Novo peso</button><button class="p" data-a="emed" data-g="cm">Novas medidas</button>':''}${legado||souDono()?`<button data-a="gsync" ${gRodando?'disabled':''}>${gRodando?'Sincronizando…':'Sincronizar Garmin'}</button>`:''}</div>`+
   (nomes.length||S.corridas.length||S.forcas.length||S.atividades.length||S.medidas.length?`<select id="fil" aria-label="Filtrar registros"><option value="">Tudo</option>${S.medidas.length?`<option value="${SO_MEDIDA}"${filtro===SO_MEDIDA?' selected':''}>Só peso e medidas</option>`:''}${S.corridas.length?`<option value="${SO_CORRIDA}"${filtro===SO_CORRIDA?' selected':''}>Só corridas</option>`:''}${S.forcas.length?`<option value="${SO_FORCA}"${filtro===SO_FORCA?' selected':''}>Só sessões de força do Garmin</option>`:''}${[...new Set(S.atividades.map(esporteDe))].sort((a,b)=>a.localeCompare(b,'pt')).map(n=>`<option value="${esc(SO_ATIV+n)}"${filtro===SO_ATIV+n?' selected':''}>Só ${esc(n)}</option>`).join('')}${nomes.map(n=>`<option${n===filtro?' selected':''}>${esc(n)}</option>`).join('')}</select>`+
    itens.slice(0,verReg).map(r=>{const h=r.data!==ult?`<p class="date">${diaDe(r.data)}, ${dataBR(r.data)}</p>`:'';ult=r.data;return h+(r.tipo==='medida'?linhaM(r):r.tipo==='corrida'?linhaC(r):r.tipo==='forca'?linhaF(r):r.tipo==='atividade'?linhaA(r):linhaR(r))}).join('')+(itens.length>verReg?`<button data-a="maisreg" style="width:100%;margin-top:8px">Mostrar mais antigos (${itens.length-verReg})</button>`:'')
   :'<p class="empty">Nada registrado ainda. Registre a carga de um exercício, um cardio ou o seu peso.</p>');
@@ -671,48 +671,71 @@ const FAIXAS=[['curta','Curtas, até 6 km',k=>k<=6],['media','Médias, de 6 a 12
 const vDestaques=(l,nota)=>`<div class="card" style="margin-bottom:10px"><h3>Destaques do período</h3><dl class="stats dois">${l.map(x=>`<div><dt>${x[0]}</dt><dd>${x[1]}<small>${x[2]}</small></dd></div>`).join('')}</dl>${nota?`<p class="tip">${nota}</p>`:''}</div>`;
 const tag=(x,mel,pior,nm)=>x&&x===mel?`<span class="tag">${nm[0]}</span>`:x&&x===pior?`<span class="tag">${nm[1]}</span>`:'';
 const RITMO=['mais rápida','mais lenta'],TREINO=['melhor','pior'];
-/* ---------- corpo: peso, gordura e taxa basal ---------- [campo, nome, unidade, mínimo, máximo] */
-const MEDIDAS=[['peso','Peso',' kg',20,400],['gordura','Gordura','%',2,75],['basal','Taxa basal',' kcal',500,6000]];
-const resumoM=m=>MEDIDAS.filter(([k])=>m[k]!=null).map(([k,n,u])=>(k==='peso'?'':n.toLowerCase()+' ')+br(m[k])+u).join(', ');
+/* ---------- corpo: peso, gordura, taxa basal e medidas com fita ----------
+   [campo, nome, unidade, mínimo, máximo, grupo]. Os dois grupos dividem o registro do dia, mas têm formulário e tabela próprios */
+const MEDIDAS=[['peso','Peso',' kg',20,400,'peso'],['gordura','Gordura','%',2,75,'peso'],['basal','Taxa basal',' kcal',500,6000,'peso'],
+  ['cintura','Cintura',' cm',40,250,'cm'],['peito','Peito',' cm',40,200,'cm'],['braco','Braço',' cm',10,80,'cm'],['coxa','Coxa',' cm',20,120,'cm'],['quadril','Quadril',' cm',40,250,'cm']];
+const doGrupo=g=>MEDIDAS.filter(x=>x[5]===g), temGrupo=(m,g)=>doGrupo(g).some(([k])=>m[k]!=null);
+const resumoM=(m,l=MEDIDAS)=>l.filter(([k])=>m[k]!=null).map(([k,n,u])=>(k==='peso'?'':n.toLowerCase()+' ')+br(m[k])+u).join(', ');
 /* lê o que a pessoa digitou: "82,4 kg", "18%" ou "1.850". Vazio é null; fora dos limites, NaN */
 function leMedida(k,t){
-  t=(t||'').trim().replace(/\s*(kg|%|kcal)$/i,'');if(!t)return null;
+  t=(t||'').trim().replace(/\s*(kg|%|kcal|cm)$/i,'');if(!t)return null;
   if(k==='basal')t=t.replace(/^(\d)\.(\d{3})$/,'$1$2');
   const n=numero(t),[,,,mn,mx]=MEDIDAS.find(x=>x[0]===k);return n!=null&&n>=mn&&n<=mx?+n.toFixed(k==='basal'?0:2):NaN;
 }
-/* uma medida por dia: ao cair num dia que já tem, os campos em branco mantêm o que estava lá. c é a medida em edição */
-function poeMedida(lista,c,data,v,obs){
-  const la=lista.find(m=>m.data===data&&m.id!==c?.id),novo={id:data,data,tipo:'medida'};
-  MEDIDAS.forEach(([k])=>{const x=v[k]??la?.[k];if(x!=null)novo[k]=x});
-  novo.obs=obs||la?.obs||'';return [...lista.filter(m=>m!==la&&m.id!==c?.id),novo];
+/* m sem os campos em ks; null se não sobra medida nenhuma */
+function semCampos(m,ks){
+  const o={...m};ks.forEach(k=>delete o[k]);return MEDIDAS.some(([k])=>o[k]!=null)?o:null;
 }
-function editaMedida(id){
+/* um registro por dia: ao cair num dia que já tem, os campos em branco mantêm o que estava lá. c é o registro em edição;
+   o que ele tem fora do formulário (v) não muda, nem de valor nem de dia */
+function poeMedida(lista,c,data,v,obs){
+  const la=lista.find(m=>m.data===data&&m.id!==c?.id),sobra=c&&semCampos(c,Object.keys(v)),fica=sobra&&data!==c.data;
+  const de=la||(fica?null:sobra),novo={id:data,data,tipo:'medida'};
+  MEDIDAS.forEach(([k])=>{const x=v[k]??de?.[k];if(x!=null)novo[k]=x});
+  novo.obs=obs||la?.obs||'';return [...lista.filter(m=>m!==la&&m.id!==c?.id),...(fica?[sobra]:[]),novo];
+}
+/* g: 'peso' ou 'cm'. Sem g, ao editar, o formulário traz os grupos que o dia tem */
+function editaMedida(id,g){
   const c=S.medidas.find(x=>x.id===id),tx=n=>n==null?'':String(n).replace('.',','),ult=k=>S.medidas.reduce((u,m)=>m[k]!=null&&(!u||m.data>u.data)?m:u,null)?.[k];
-  const ler=f=>Object.fromEntries(MEDIDAS.map(([k])=>[k,leMedida(k,f[k])]));
-  form(c?'Editar medidas':'Registrar peso',[['data','Data',c?c.data:hoje(),{t:'date',req:1}],
-    ['peso','Peso (kg)',tx(c?.peso),{im:'decimal',ph:tx(ult('peso'))||'80,5'}],
-    ['gordura','Gordura (%)',tx(c?.gordura),{c:'h',im:'decimal',ph:tx(ult('gordura'))||'18,5'}],['basal','Taxa basal (kcal)',tx(c?.basal),{c:'h',im:'numeric',ph:tx(ult('basal'))||'1750'}],
+  const gs=g?[g]:c?['peso','cm'].filter(x=>temGrupo(c,x)):['peso'],l=gs.flatMap(doGrupo),ks=l.map(x=>x[0]),fita=gs.includes('cm'),balanca=gs.includes('peso');
+  const ler=f=>Object.fromEntries(ks.map(k=>[k,leMedida(k,f[k])])),sobra=c&&semCampos(c,ks),ex={peso:'80,5',gordura:'18,5',basal:'1750',cintura:'84',peito:'100',braco:'36',coxa:'56',quadril:'98'};
+  form(c?'Editar medidas':fita?'Registrar medidas':'Registrar peso',[['data','Data',c?c.data:hoje(),{t:'date',req:1}],
+    ...l.map(([k,n,u])=>[k,`${n} (${u.trim()})`,tx(c?.[k]),{c:k==='peso'||k==='cintura'?'':'h',im:k==='basal'?'numeric':'decimal',ph:tx(ult(k))||ex[k]}]),
     ['obs','Observações',c?c.obs:'',{t:'area'}]],
    f=>muda(()=>{S.medidas=poeMedida(S.medidas,c,f.data,ler(f),f.obs)},'Medidas salvas',1),
-   c?[{l:'Excluir',c:'d',f:()=>muda(tira('medidas',id),'Medidas excluídas',1)}]:[],'Salvar',
+   c?[{l:'Excluir',c:'d',f:()=>muda(()=>{S.medidas=[...S.medidas.filter(x=>x.id!==id),...(sobra?[sobra]:[])]},'Medidas excluídas',1)}]:[],'Salvar',
    f=>{const v=ler(f);if(f.data>hoje())return ['data','Escolha hoje ou um dia que já passou'];
-    for(const [k,n,u,mn,mx] of MEDIDAS)if(Number.isNaN(v[k]))return [k,`Escreva um número de ${br(mn)} a ${br(mx)}`];
-    if(MEDIDAS.every(([k])=>v[k]==null))return ['peso','Preencha pelo menos uma das três medidas']});
-  $('#dlg .f').insertAdjacentHTML('afterend','<p class="tip" style="margin-top:12px">Preencha só o que tiver. Gordura e taxa basal costumam vir da balança ou da avaliação física. Para comparar, meça sempre no mesmo horário.</p>');
+    for(const [k,n,u,mn,mx] of l)if(Number.isNaN(v[k]))return [k,`Escreva um número de ${br(mn)} a ${br(mx)}`];
+    if(ks.every(k=>v[k]==null))return [ks[0],'Preencha pelo menos uma medida']});
+  $('#dlg .f').insertAdjacentHTML('afterend',`<p class="tip" style="margin-top:12px">Preencha só o que tiver. ${balanca?'Gordura e taxa basal costumam vir da balança ou da avaliação física. Para comparar, meça sempre no mesmo horário.':''}${balanca&&fita?' ':''}${fita?'Uma vez por mês basta. Passe a fita sem apertar: cintura na altura do umbigo, os outros na parte mais larga. Braço e coxa sempre do mesmo lado.':''}</p>`);
 }
+let evoC='cintura',verPeso=false; /* medida no gráfico; tabela de peso inteira */
+const PESOS=6;
 function vEvoCorpo(){
   const topo=abasEvo()+`<div class="filtros">${botaoPer()}<button class="p" data-a="emed">Registrar peso</button></div>`;
-  if(!S.medidas.length)return topo+'<p class="empty">Registre o seu peso e, se tiver, o % de gordura e a taxa basal. A evolução aparece aqui.</p>';
-  const ms=noPeriodo(S.medidas,limites(S.medidas)).sort((a,b)=>a.data<b.data?-1:1);
-  if(!ms.length)return topo+'<p class="empty">Nenhuma medida neste período.</p>';
-  const sr=MEDIDAS.map(([k,n,u])=>({k,n,u,p:ms.filter(m=>m[k]!=null).map(m=>({d:m.data,v:m[k]}))})),sinal=v=>(v>0?'+':v<0?'−':'')+br(Math.abs(v));
-  const com=sr.filter(x=>x.p.length>1);
-  desenha=com.map(x=>()=>linha($('#g'+x.k),x.p,{cor:'var(--act)',fmt:br,un:x.u,rotulo:x.n,semUlt:1,dica:p=>br(p.v)+x.u}));
+  const ms=noPeriodo(S.medidas,limites(S.medidas)).sort((a,b)=>a.data<b.data?-1:1),sinal=v=>(v>0?'+':v<0?'−':'')+br(Math.abs(v));
+  const serie=g=>doGrupo(g).map(([k,n,u])=>({k,n,u,p:ms.filter(m=>m[k]!=null).map(m=>({d:m.data,v:m[k]}))}));
+  const grafico=x=>()=>linha($('#g'+x.k),x.p,{cor:'var(--act)',fmt:br,un:x.u,rotulo:x.n,semUlt:1,dica:p=>br(p.v)+x.u});
   const st=({p,n,u})=>{const a=p[0],z=p[p.length-1],dif=z&&+(z.v-a.v).toFixed(2);
     return `<div><dt>${n}</dt><dd>${z?br(z.v)+u:'–'}<small>${!z?'sem medida':p.length>1?(dif?sinal(dif)+(u==='%'?' pontos':u):'sem mudança')+' desde '+dataBR(a.d).slice(0,5):'em '+dataBR(z.d).slice(0,5)}</small></dd></div>`};
-  return topo+`<dl class="stats">${sr.map(st).join('')}</dl>
-  ${com.length?com.map(x=>`<div class="card"><h3>${x.n} (${x.u.trim()})</h3><div class="graf" id="g${x.k}"></div></div>`).join(''):'<div class="card"><p class="tip">Com medidas em dois dias diferentes, o gráfico aparece aqui.</p></div>'}
-  <div class="card"><table><thead><tr><th scope="col">Data</th><th scope="col">Peso</th><th scope="col">Gordura</th><th scope="col">Basal</th><th></th></tr></thead><tbody>${[...ms].reverse().map(m=>`<tr><td>${dataBR(m.data).slice(0,6)+m.data.slice(2,4)}</td>${MEDIDAS.map(([k,n,u])=>`<td>${m[k]==null?'–':br(m[k])+(k==='gordura'?'%':'')}</td>`).join('')}<td style="padding:0;text-align:right"><button class="t" data-a="emed" data-v="${esc(m.id)}" aria-label="Editar medidas de ${dataBR(m.data)}">Editar</button></td></tr>`).join('')}</tbody></table></div>`;
+  const cartao=x=>`<div class="card"><h3>${x.n} (${x.u.trim()})</h3><div class="graf" id="g${x.k}"></div></div>`,falta='<div class="card"><p class="tip">Com medidas em dois dias diferentes, o gráfico aparece aqui.</p></div>';
+  const curta=d=>dataBR(d).slice(0,6)+d.slice(2,4),edita=(m,g)=>`<td style="padding:0;text-align:right"><button class="t" data-a="emed" data-g="${g}" data-v="${esc(m.id)}" aria-label="Editar ${g==='cm'?'medidas':'peso'} de ${dataBR(m.data)}">Editar</button></td>`;
+  const linhas=g=>[...ms].reverse().filter(m=>temGrupo(m,g)),vazio=(g,t)=>`<p class="empty">${S.medidas.some(m=>temGrupo(m,g))?'Nenhum registro neste período.':t}</p>`;
+  let peso=vazio('peso','Registre o seu peso e, se tiver, o % de gordura e a taxa basal. A evolução aparece aqui.');
+  if(linhas('peso').length){
+    const sr=serie('peso'),com=sr.filter(x=>x.p.length>1);desenha.push(...com.map(grafico));
+    peso=`<dl class="stats">${sr.map(st).join('')}</dl>${com.length?com.map(cartao).join(''):falta}
+  <div class="card"><table><thead><tr><th scope="col">Data</th><th scope="col">Peso</th><th scope="col">Gordura</th><th scope="col">Basal</th><th></th></tr></thead><tbody>${linhas('peso').slice(0,verPeso?undefined:PESOS).map(m=>`<tr><td>${curta(m.data)}</td>${doGrupo('peso').map(([k])=>`<td>${m[k]==null?'–':br(m[k])+(k==='gordura'?'%':'')}</td>`).join('')}${edita(m,'peso')}</tr>`).join('')}</tbody></table>${linhas('peso').length>PESOS?`<button class="t" data-a="maispeso" aria-expanded="${verPeso}">${verPeso?'Mostrar menos':`Mostrar todos (${linhas('peso').length})`}</button>`:''}</div>`;
+  }
+  let cm=vazio('cm','Cintura, peito, braço, coxa e quadril, uma vez por mês, mostram mudanças que a balança não mostra.');
+  if(linhas('cm').length){
+    /* um gráfico por vez, escolhido nos botões, para a tela não ficar comprida */
+    const sr=serie('cm').filter(x=>x.p.length),com=sr.filter(x=>x.p.length>1),x=com.find(x=>x.k===evoC)||com[0];if(x)desenha.push(grafico(x));
+    cm=`<dl class="stats">${sr.map(st).join('')}</dl>${x?`${com.length>1?`<div class="chips" role="group" aria-label="Medida do gráfico">${com.map(y=>`<button data-a="evoc" data-v="${y.k}" aria-pressed="${y===x}">${y.n}</button>`).join('')}</div>`:''}${cartao(x)}`:falta}
+  <div class="card"><table class="larga"><thead><tr><th scope="col">Data</th><th scope="col">Medidas em cm</th><th></th></tr></thead><tbody>${linhas('cm').map(m=>`<tr><td>${curta(m.data)}</td><td>${resumoM(m,doGrupo('cm')).replace(/ cm/g,'')}</td>${edita(m,'cm')}</tr>`).join('')}</tbody></table></div>`;
+  }
+  return `${topo}${peso}<div class="top" style="align-items:center;margin-bottom:12px"><h2>Medidas do corpo</h2><button class="p" data-a="emed" data-g="cm">Registrar</button></div>${cm}`;
 }
 function vEvoCorrida(){
   const fx=FAIXAS.find(f=>f[0]===evoD),base=fx?S.corridas.filter(c=>fx[2](km(c))):S.corridas;
@@ -1318,7 +1341,7 @@ async function sincGarmin(){
 /* ---------- conta: consentimento, primeira entrada e exclusão ----------
    perfil fica em usuarios/{uid}. Enquanto as regras novas do Firestore não forem publicadas, a leitura dele é negada
    e o app segue como antes, só com a ficha da própria conta (legado). */
-const CONSENTE=4; /* aumente ao mudar o que a pessoa autoriza: todos confirmam de novo */
+const CONSENTE=5; /* aumente ao mudar o que a pessoa autoriza: todos confirmam de novo */
 const KC=KEY+'-convite',KU=KEY+'-uso';
 const guardado=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const guarda_=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
@@ -1346,9 +1369,9 @@ function marcaUso(tipo){
   F.setDoc(F.doc(db,'uso',conta.uid),{criado:perfil.criado,papel:perfil.treinador?'treinador':'aluno',[tipo]:F.arrayUnion(hoje())},{merge:true}).catch(e=>console.warn(e));
 }
 const EDUCATIVO='O app ajuda a organizar e registrar o treino. Ele não avalia você, não prescreve treino e não substitui um profissional de educação física com registro no CREF.';
-const PRIVACIDADE=`<ul><li><b>O que é guardado:</b> seu nome, sua ficha, cargas, corridas, observações e, se houver, peso, % de gordura, taxa basal, sono, frequência cardíaca e outras atividades.</li>
+const PRIVACIDADE=`<ul><li><b>O que é guardado:</b> seu nome, sua ficha, cargas, corridas, observações e, se houver, peso, % de gordura, taxa basal, medidas do corpo, sono, frequência cardíaca e outras atividades.</li>
   <li><b>Para quê:</b> mostrar seu treino, sua evolução e os avisos de carga e de recuperação. Os dados não são vendidos nem usados em anúncios.</li>
-  <li><b>Quem vê:</b> você e, só se aceitar um vínculo, o seu treinador. Ele vê a ficha e os registros de treino e pode mudar a ficha. Peso, % de gordura, taxa basal e sono ele não vê. O vínculo pode ser desfeito a qualquer momento.</li>
+  <li><b>Quem vê:</b> você e, só se aceitar um vínculo, o seu treinador. Ele vê a ficha e os registros de treino e pode mudar a ficha. Peso, % de gordura, taxa basal, medidas do corpo e sono ele não vê. O vínculo pode ser desfeito a qualquer momento.</li>
   <li><b>Medida de uso:</b> as datas em que você abriu o app e registrou um treino, para saber se o app é útil.</li>
   <li><b>Onde:</b> no Firebase, do Google. O responsável pelo app administra o banco de dados.</li>
   <li><b>Seus direitos:</b> em Opções, Conta e privacidade, você baixa tudo ou exclui a conta e os dados. Outros pedidos: fale com quem convidou você para o app.</li></ul>`;
@@ -1362,7 +1385,7 @@ function telaCadastro(){
    <label class="op"><input type="radio" name="papel" value="aluno" required${v0&&!v0.treinador?' checked':''}><span>Para o meu treino<small>Com ou sem treinador</small></span></label>
    <label class="op"><input type="radio" name="papel" value="treinador"${v0?.treinador?' checked':''}><span>Para acompanhar alunos<small>Você também pode registrar o seu treino</small></span></label></fieldset>
   <fieldset><legend>Seus dados</legend>
-   <label class="op"><input type="checkbox" name="aceito" required><span>Autorizo o app a guardar e usar meus dados de treino e de saúde, como cargas, corridas, peso, % de gordura, taxa basal, sono e frequência cardíaca, para mostrar minha evolução e os avisos.</span></label>
+   <label class="op"><input type="checkbox" name="aceito" required><span>Autorizo o app a guardar e usar meus dados de treino e de saúde, como cargas, corridas, peso, % de gordura, taxa basal, medidas do corpo, sono e frequência cardíaca, para mostrar minha evolução e os avisos.</span></label>
    <label class="op"><input type="checkbox" name="educativo" required><span>Entendi que o app é educativo. Ele não prescreve treino nem substitui um profissional de educação física com registro no CREF.</span></label>
    <label class="op"><input type="checkbox" name="maior" required><span>Tenho 18 anos ou mais.</span></label>
    <details><summary>Como seus dados são usados</summary>${PRIVACIDADE}</details></fieldset>
@@ -1784,7 +1807,7 @@ async function excel(){
   add('Corridas',[['Data','Dia','Distância (km)','Tempo','Pace (min/km)','Esforço','Observações'],...corridasOrd().reverse().map(c=>{const p=paceDe(km(c),seg(c));return [dataBR(c.data),diaDe(c.data),km(c),relogio(seg(c)),p?relogio(p):'',c.esforco||'',c.obs||'']})],[12,11,15,10,14,9,40]);
   if(S.atividades.length)add('Outras atividades',[['Data','Dia','Tipo','Título','Distância (km)','Tempo','FC média','Esforço','Observações'],...corridasOrd(S.atividades).reverse().map(c=>[dataBR(c.data),diaDe(c.data),esporteDe(c),c.titulo||'',km(c)||'',relogio(seg(c)),c.fcMedia||'',c.esforco||'',c.obs||''])],[12,11,24,30,15,10,10,9,40]);
   if(S.sono.length)add('Sono (Garmin)',[['Acordou em','Dia','Sono (h)','Dormiu','Acordou','Profundo (min)','Leve (min)','REM (min)','Acordado (min)','Nota'],...S.sono.map(x=>{const m=k=>x[k]==null?'':Math.round(x[k]/60);return [dataBR(x.data),diaDe(x.data),+(x.tempoS/3600).toFixed(2),x.inicio||'',x.fim||'',m('profundoS'),m('leveS'),m('remS'),m('acordadoS'),x.nota??'']})],[12,11,10,9,9,14,11,10,14,7]);
-  if(S.medidas.length)add('Peso e medidas',[['Data','Dia','Peso (kg)','Gordura (%)','Taxa basal (kcal)','Observações'],...S.medidas.map(m=>[dataBR(m.data),diaDe(m.data),m.peso??'',m.gordura??'',m.basal??'',m.obs||''])],[12,11,10,12,17,40]);
+  if(S.medidas.length)add('Peso e medidas',[['Data','Dia','Peso (kg)','Gordura (%)','Taxa basal (kcal)',...doGrupo('cm').map(x=>x[1]+' (cm)'),'Observações'],...S.medidas.map(m=>[dataBR(m.data),diaDe(m.data),m.peso??'',m.gordura??'',m.basal??'',...doGrupo('cm').map(([k])=>m[k]??''),m.obs||''])],[12,11,10,12,17,13,13,13,13,13,40]);
   if(S.forcas.length)add('Sessões de força (Garmin)',[['Data','Dia','Título','Tempo','FC média','Esforço','Observações'],...corridasOrd(S.forcas).reverse().map(c=>[dataBR(c.data),diaDe(c.data),c.titulo||'',relogio(seg(c)),c.fcMedia||'',c.esforco||'',c.obs||''])],[12,11,30,10,10,9,40]);
   baixa(new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`ficha-treino-${hoje()}.xlsx`);
 }
@@ -1794,7 +1817,7 @@ const acoes={
   entrar,sair,recarrega:()=>location.reload(),med:v=>{evoM=v;render();$(`.seg [data-v="${v}"]`).focus({preventScroll:true})},
   tab:v=>{if(alvo&&v==='alunos'){voltaAlunos();return}aba=v;verReg=30;render();scrollTo(0,0);if(v==='alunos')carregaPainel()},dia:v=>{dia=v;verFalta=false;render();$(`.week [data-v="${v}"]`).focus({preventScroll:true})},
   falta:()=>{verFalta=!verFalta;render();$('[data-a=falta]').focus({preventScroll:true})},
-  edia:editaDia,cop:copiaDia,monta:montaDia,organiza:organizaDia,confet:confereEtapas,aceitaet:()=>{$('#dlg').close();organizaDia()},mais:maisEx,rem:v=>{$('#dlg').close();muda(tira('exercicios',v),'Exercício removido',1)},limpa:limpaDia,eex:v=>editaEx(v),nex:novoEx,ereg:v=>editaReg(v),ecor:(v,b)=>editaCardio(v,b.dataset.d),efor:v=>editaGarmin('forcas',v),eati:v=>editaGarmin('atividades',v),emed:v=>editaMedida(v),evov:v=>{evoV=v;render();$(`.seg [data-v="${v}"]`).focus({preventScroll:true})},evot:v=>{
+  edia:editaDia,cop:copiaDia,monta:montaDia,organiza:organizaDia,confet:confereEtapas,aceitaet:()=>{$('#dlg').close();organizaDia()},mais:maisEx,rem:v=>{$('#dlg').close();muda(tira('exercicios',v),'Exercício removido',1)},limpa:limpaDia,eex:v=>editaEx(v),nex:novoEx,ereg:v=>editaReg(v),ecor:(v,b)=>editaCardio(v,b.dataset.d),efor:v=>editaGarmin('forcas',v),eati:v=>editaGarmin('atividades',v),emed:(v,b)=>editaMedida(v,b.dataset.g),maispeso:()=>{verPeso=!verPeso;render();$('[data-a=maispeso]').focus({preventScroll:true})},evoc:v=>{evoC=v;render();$(`.chips [data-v="${v}"]`).focus({preventScroll:true})},evov:v=>{evoV=v;render();$(`.seg [data-v="${v}"]`).focus({preventScroll:true})},evot:v=>{
     /* com "Todos" ligado, o primeiro toque isola o tipo; os seguintes somam ou tiram */
     evoT=!v?[]:evoT.includes(v)?evoT.filter(x=>x!==v):[...evoT,v];render();
     [...document.querySelectorAll('.chips button')].find(b=>b.dataset.v===v)?.focus({preventScroll:true})},per:escolhePeriodo,reg:v=>{const e=S.exercicios.find(x=>x.id===v);editaReg(null,{...e,nome:nomeHoje(e)})},troca:editaTroca,egui:editaGuia,gsync:sincGarmin,menu,

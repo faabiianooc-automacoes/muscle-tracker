@@ -28,7 +28,7 @@ Testes: `node --test scripts/semana-leve.test.mjs`
 
 ## Peso e medidas
 
-Peso, % de gordura e taxa basal são registrados em Registro (Novo peso) ou em Evolução, Corpo. Cada dia guarda uma medida, e basta preencher uma das três. Ficam em `usuarios/{uid}/medidas`, que só a própria pessoa lê: o treinador vinculado não vê. Testes: `node --test scripts/medidas.test.mjs`
+Peso, % de gordura e taxa basal (Novo peso) e as medidas com fita, em cm, de cintura, peito, braço, coxa e quadril (Novas medidas) são registrados em Registro ou em Evolução, Corpo. Cada dia guarda um registro, com os dois grupos juntos, e basta preencher um campo. Ficam em `usuarios/{uid}/medidas`, que só a própria pessoa lê: o treinador vinculado não vê. Testes: `node --test scripts/medidas.test.mjs`
 
 ## Sincronização com o Garmin
 

@@ -108,6 +108,10 @@ test('peso e medidas são só da própria pessoa, nem o treinador vê', async ()
     await assertFails(getDocs(collection(de(u), 'usuarios/ana/medidas')));
     await assertFails(setDoc(ref(de(u)), m));
   }
+  const fita = { id: m.id, data: m.data, tipo: 'medida', obs: '', cintura: 84.5, peito: 100, braco: 36, coxa: 56, quadril: 98 };
+  await assertSucceeds(setDoc(ref(de('ana')), fita));
+  await assertSucceeds(setDoc(ref(de('ana')), { ...m, ...fita }));
+  await assertFails(setDoc(ref(de('ana')), { ...fita, cintura: 840 }));
   const { peso, ...vazia } = soPeso;
   for (const ruim of [vazia, { ...m, peso: '82' }, { ...m, peso: 900 }, { ...m, data: '2026-12-29' }, { ...m, outro: 1 }]) await assertFails(setDoc(ref(de('ana')), ruim));
   await assertSucceeds(deleteDoc(ref(de('ana'))));
