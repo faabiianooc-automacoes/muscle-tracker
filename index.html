@@ -109,6 +109,7 @@ dialog h2{font-size:1.25rem;margin-bottom:14px}
 #dt:focus{outline:none}
 input,select,textarea{width:100%;min-width:0;min-height:46px;border:1px solid var(--edge);border-radius:9px;background:var(--field);padding:9px 11px;font-size:16px;font-weight:400}
 textarea{resize:vertical;min-height:96px}
+.jatem{background:var(--soft);border-radius:10px;padding:10px 12px;margin-top:14px;font-size:.92rem}
 .foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 .foot .p{flex:1}
 .menu{display:grid;gap:8px}
@@ -1069,8 +1070,9 @@ function form(tit,campos,ok,extra=[],btn='Salvar',confere){
   d.querySelector('form').onsubmit=ev=>{ev.preventDefault();const v={};new FormData(ev.target).forEach((x,k)=>v[k]=x.trim());
     const falta=campos.find(c=>(c[3]||{}).req&&!v[c[0]]);
     if(falta){ev.target.elements[falta[0]].focus();toast('Preencha: '+falta[1]);return}
-    /* confere devolve [campo, mensagem] quando algo não vale, e o formulário continua aberto */
+    /* confere devolve [campo, mensagem] quando algo não vale, ou true se já mostrou o próprio aviso; o formulário continua aberto */
     const ruim=confere&&confere(v);
+    if(ruim===true)return;
     if(ruim){const c=ev.target.elements[ruim[0]];c.setCustomValidity(ruim[1]);c.reportValidity();ev.target.addEventListener('input',()=>c.setCustomValidity(''),{once:true});return}
     d.close();ok(v)};
   d.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{d.close();extra[b.dataset.x].f()});
@@ -1348,26 +1350,49 @@ function editaReg(id,ex){
   fr.addEventListener('focusin',e=>{const x=e.target;if(/^(carga|rir|[cs]\d+)$/.test(x.name))setTimeout(()=>{if(document.activeElement===x)x.setSelectionRange(0,x.value.length)},0)});
   if(ex){const h=$('#dt');h.tabIndex=-1;h.focus();$('#dlg').scrollTop=0}
 }
+/* ---------- cardio repetido ----------
+   A mesma regra de scripts/garmin-sync.mjs, que deixa de copiar do Garmin o que já foi digitado. Aqui é o caminho contrário:
+   o do Garmin chegou antes. Ao mudar uma, mude a outra: scripts/cardio-repetido.test.mjs compara as duas. */
+const FAMILIAS=[['corrida',/(^|_)run(ning)?(_|$)/],['caminhada',/walk|hiking/],['bicicleta',/cycling|biking|(^|_)(bike|ride)(_|$)/],['natacao',/swim/],['remo',/rowing/],['escada',/stair/]];
+const familia=r=>r.tipo==='corrida'?'corrida':r.tipo==='atividade'?FAMILIAS.find(f=>f[1].test(r.esporte))?.[0]??r.esporte:null;
+const perto=(a,b,folga)=>Math.abs(a-b)<=b*folga;
+const mesmoCardio=(manual,c)=>manual.data===c.data&&!!familia(manual)&&familia(manual)===familia(c)
+  &&(manual.distanciaM&&c.distanciaM?perto(manual.distanciaM,c.distanciaM,.1):perto(manual.tempoS,c.tempoS,.2));
+const doGarminIgual=(novo,regs)=>regs.find(r=>r.origem==='garmin'&&mesmoCardio(novo,r));
 const ESFORCO=['','1 – muito leve','2 – leve','3 – leve','4 – moderado','5 – moderado','6 – puxado','7 – forte','8 – muito forte','9 – quase máximo','10 – máximo'];
 function editaCardio(id,data){
   const c=[...S.corridas,...S.atividades].find(x=>x.id===id),t=c?Math.round(seg(c)):0,int=x=>x===''?0:/^\d+$/.test(x)?+x:NaN;
   const garmin=c?.origem==='garmin',chave=!c||c.tipo==='corrida'?'running':c.esporte,op=CARDIOS.map(x=>x[0]);
   const km_=f=>numero(f.km.replace(/\s*km$/i,'')),le=f=>({m:Math.round((km_(f)||0)*1000),s:int(f.h)*3600+int(f.min)*60+int(f.seg),k:garmin?'running':CARDIOS.find(x=>x[0]===f.tipo)[1]});
+  const monta=f=>{const {m,s,k}=le(f),novo={...(c||{id:uid(),reps:[],origem:'manual'}),data:f.data,dia:diaDe(f.data),distanciaM:m,tempoS:s,esforco:parseInt(f.esforco)||null,obs:f.obs};
+    /* corrida sem distância fica com as atividades, como a de esteira que vem do Garmin; ao mudar o tipo, o registro troca de lista */
+    const corre=k==='running'&&m>0;delete novo.esporte;
+    return Object.assign(novo,corre?{tipo:'corrida',ex:'Corrida'}:{tipo:'atividade',ex:'Atividade',esporte:k})};
+  /* avisa uma vez, sem fechar o formulário; o segundo toque em Salvar grava. Lê da nuvem porque S espera o formulário fechar para se atualizar.
+     Quem corrige um registro que já estava repetido, por escolha, não é avisado de novo */
+  let avisou=0;
+  const repete=f=>{
+    /* um toque duplo em Salvar não pode passar por cima do aviso */
+    if(avisou)return Date.now()-avisou<700;
+    const regs=Object.values(nuvem.regs||{}),g=!garmin&&!(c&&doGarminIgual(c,regs))&&doGarminIgual(monta(f),regs);if(!g)return false;
+    const fr=$('#dlg form'),a=document.createElement('p'),b=fr.querySelector('.foot .p');
+    a.className='jatem';a.setAttribute('role','alert');
+    a.innerHTML=`<b>O Garmin já trouxe um cardio parecido neste dia.</b> ${esc(nomeCardio(g))}${g.hora?' às '+esc(g.hora):''}: ${esc(resumoCardio(g))}. Se for o mesmo, cancele para não contar duas vezes.`;
+    b.closest('.foot').before(a);b.textContent='Salvar mesmo assim';avisou=Date.now();a.scrollIntoView({block:'nearest'});
+    fr.addEventListener('input',()=>{a.remove();b.textContent='Salvar';avisou=0},{once:true});
+    return true};
   form(garmin?'Editar corrida':c?'Editar cardio':'Registrar cardio',[...(garmin?[]:[['tipo','Tipo',(CARDIOS.find(x=>x[1]===chave)||CARDIOS[CARDIOS.length-1])[0],{op}]]),
     ['data','Data',c?c.data:data||hoje(),{t:'date',req:1,c:'h'}],['km',garmin?'Distância (km)':'Km (opcional)',c&&km(c)?String(km(c)).replace('.',','):'',{req:garmin,c:'h',im:'decimal',ph:'5,2'}],
     ['h','Horas',t>=3600?Math.floor(t/3600):'',{c:'q',im:'numeric',ph:'0'}],['min','Minutos',c?Math.floor(t%3600/60):'',{c:'q',im:'numeric',ph:'30'}],['seg','Segundos',c?doisD(t%60):'',{c:'q',im:'numeric',ph:'00'}],
     ['esforco','Esforço (opcional)',c&&ESFORCO[c.esforco]||'',{op:ESFORCO}],['obs','Observações',c?c.obs:'',{t:'area'}]],
-   f=>{const {m,s,k}=le(f),novo={...(c||{id:uid(),reps:[],origem:'manual'}),data:f.data,dia:diaDe(f.data),distanciaM:m,tempoS:s,esforco:parseInt(f.esforco)||null,obs:f.obs};
-    /* corrida sem distância fica com as atividades, como a de esteira que vem do Garmin; ao mudar o tipo, o registro troca de lista */
-    const corre=k==='running'&&m>0;delete novo.esporte;
-    Object.assign(novo,corre?{tipo:'corrida',ex:'Corrida'}:{tipo:'atividade',ex:'Atividade',esporte:k});
-    muda(()=>{if(c){tira('corridas',id)();tira('atividades',id)()}S[corre?'corridas':'atividades'].push(novo)},'Cardio salvo')},
+   f=>{const novo=monta(f);muda(()=>{if(c){tira('corridas',id)();tira('atividades',id)()}S[novo.tipo==='corrida'?'corridas':'atividades'].push(novo)},'Cardio salvo')},
    c?[{l:'Excluir',c:'d',f:()=>muda(tira(c.tipo==='corrida'?'corridas':'atividades',id),'Cardio excluído',1)}]:[],'Salvar',
    f=>{const {m,s}=le(f);
     if((f.km||garmin)&&!(km_(f)!=null&&m>0&&m<=500000))return ['km','Escreva a distância em km, como 5,2'+(garmin?'':', ou deixe em branco')];
     if(int(f.min)>59&&int(f.h))return ['min','Com horas preenchidas, os minutos vão até 59'];
     if(!(int(f.seg)<60))return ['seg','Os segundos vão de 0 a 59'];
-    if(!(s>0))return ['min','Escreva o tempo em números']});
+    if(!(s>0))return ['min','Escreva o tempo em números'];
+    return repete(f)});
   const fr=$('#dlg form'),p=document.createElement('p');p.className='tip';p.style.marginTop='12px';p.setAttribute('aria-live','polite');fr.querySelector('.f').after(p);
   const mostra=()=>{const {m,s,k}=le({tipo:'Corrida',...Object.fromEntries([...new FormData(fr)].map(([k,x])=>[k,x.trim()]))}),v=paceDe(m/1000,s);
     p.textContent=k==='running'&&!m?'Sem distância, a corrida conta na semana, mas fica fora do pace e dos quilômetros.':!v?'':/^(running|walking|hiking)$/.test(k)?'Pace: '+paceTx(v):`Velocidade média: ${br(+(3600/v).toFixed(1))} km/h`};

@@ -105,11 +105,12 @@ export function registro(a) {
 
 /* Só entra atividade nova. Importada antes não volta, mesmo que tenha sido apagada no app.
    Um cardio digitado à mão vale por um do Garmin do mesmo tipo e dia, com distância até 10% diferente
-   ou, se um dos dois não tem distância, com tempo até 20% diferente. */
+   ou, se um dos dois não tem distância, com tempo até 20% diferente.
+   O index.html repete esta regra para avisar quem digita depois da sincronização: mude as duas juntas. */
 const FAMILIAS = [['corrida', /(^|_)run(ning)?(_|$)/], ['caminhada', /walk|hiking/], ['bicicleta', /cycling|biking|(^|_)(bike|ride)(_|$)/], ['natacao', /swim/], ['remo', /rowing/], ['escada', /stair/]];
 const familia = r => r.tipo === 'corrida' ? 'corrida' : r.tipo === 'atividade' ? FAMILIAS.find(f => f[1].test(r.esporte))?.[0] ?? r.esporte : null;
 const perto = (a, b, folga) => Math.abs(a - b) <= b * folga;
-const mesma = (manual, c) => manual.data === c.data && familia(manual) === familia(c)
+export const mesma = (manual, c) => manual.data === c.data && familia(manual) === familia(c)
   && (manual.distanciaM && c.distanciaM ? perto(manual.distanciaM, c.distanciaM, .1) : perto(manual.tempoS, c.tempoS, .2));
 export function escolhe(lidas, noApp, importadas) {
   const ja = new Set([...importadas, ...noApp.map(r => r.id)]);
