@@ -781,13 +781,16 @@ const somaDias=(iso,n)=>{const d=new Date(iso+'T12:00');d.setDate(d.getDate()+n)
 const segundaDe=iso=>somaDias(iso,-DIAS.indexOf(diaDe(iso)));
 /* ---------- metas ----------
    Quantos treinos a pessoa quer fazer por semana, mês e ano, separados em musculação e cardio. Ficam no perfil (metas), que só ela lê.
-   Como no resumo da semana, um dia conta uma vez por tipo: a carga anotada e a sessão do Garmin são o mesmo treino.
-   Os períodos são os do calendário: semana de segunda a domingo, mês e ano. */
-const PERMETA=[['semana','Por semana',7],['mes','Por mês',31],['ano','Por ano',366]], TIPOMETA=[['forca','Musculação'],['cardio','Cardio']];
+   Musculação conta uma vez por dia: a carga anotada e a sessão do Garmin são o mesmo treino. Cardio conta cada registro, de qualquer
+   tipo, mesmo dois no mesmo dia. O limite das metas de cardio supõe até três por dia; firestore.rules tem os mesmos números. */
+/* o que não é cardio nem musculação fica fora das metas */
+const SEM_CARDIO=new Set(['Ioga','Pilates','Respiração','Meditação','Mobilidade']), contaCardio=c=>c.origem==='manual'||!SEM_CARDIO.has(esporteDe(c));
+/* Os períodos são os do calendário: semana de segunda a domingo, mês e ano. */
+const PERMETA=[['semana','Por semana',7],['mes','Por mês',31],['ano','Por ano',366]], TIPOMETA=[['forca','Musculação'],['cardio','Cardio']], maxMeta=(k,mx)=>k==='cardio'?mx*3:mx;
 /* datas: {forca:[...], cardio:[...]}. Devolve, por tipo e período, {feitos, meta, falta}; sem meta, meta e falta são null */
 function contaMetas(datas,metas,h){
   const seg_=segundaDe(h),dentro={semana:d=>d>=seg_&&d<=somaDias(seg_,6),mes:d=>d.slice(0,7)===h.slice(0,7),ano:d=>d.slice(0,4)===h.slice(0,4)};
-  return Object.fromEntries(TIPOMETA.map(([k])=>{const dias=[...new Set(datas[k])];
+  return Object.fromEntries(TIPOMETA.map(([k])=>{const dias=k==='forca'?[...new Set(datas[k])]:datas[k];
     return [k,Object.fromEntries(PERMETA.map(([p])=>{const feitos=dias.filter(dentro[p]).length,meta=metas?.[k]?.[p]||null;return [p,{feitos,meta,falta:meta&&Math.max(0,meta-feitos)}]}))]}));
 }
 /* lê "4"; vazio é null; fora de 1 a mx, NaN */
@@ -796,13 +799,13 @@ function vMetas(){
   if(alvo||legado||!perfil)return '';
   const me=perfil.metas,tem=TIPOMETA.some(([k])=>PERMETA.some(([p])=>me?.[k]?.[p])),h=hoje(),mes=MESES[+h.slice(5,7)-1];
   if(!tem)return `<section class="card metas"><h3>Metas de treino</h3><p class="tip">Escolha quantos treinos de musculação e de cardio quer fazer por semana, mês e ano, e acompanhe aqui.</p><div class="act"><button data-a="emetas">Definir metas</button></div></section>`;
-  const c=contaMetas({forca:[...S.registros,...S.forcas].map(x=>x.data),cardio:[...S.corridas,...S.atividades.filter(ehCardio)].map(x=>x.data)},me,h);
+  const c=contaMetas({forca:[...S.registros,...S.forcas].map(x=>x.data),cardio:[...S.corridas,...S.atividades.filter(contaCardio)].map(x=>x.data)},me,h);
   const nomes={semana:'Semana',mes:mes[0].toUpperCase()+mes.slice(1),ano:h.slice(0,4)};
   return `<section class="card metas"><div class="log"><h3>Metas de treino</h3><button class="t" data-a="emetas" aria-label="Editar metas de treino">Editar</button></div>${TIPOMETA.filter(([k])=>PERMETA.some(([p])=>me[k]?.[p])).map(([k,n])=>`<h4>${marcaS(k==='cardio'?'corrida':k)}${n}</h4><dl>${PERMETA.map(([p])=>{const {feitos,meta,falta}=c[k][p];
     return `<div><dt>${nomes[p]}</dt><dd>${meta?`${feitos} de ${meta}<i class="barra ${k}" aria-hidden="true"><b style="width:${Math.min(100,feitos/meta*100)}%"></b></i><small>${falta?(falta===1?'falta ':'faltam ')+falta:'meta batida'}</small>`:`${feitos}<small>sem meta</small>`}</dd></div>`}).join('')}</dl>`).join('')}</section>`;
 }
 function editaMetas(){
-  const me=perfil.metas,cs=TIPOMETA.flatMap(([k,n])=>PERMETA.map(([p,l,mx])=>({c:k+'_'+p,k,p,n,l,mx})));
+  const me=perfil.metas,cs=TIPOMETA.flatMap(([k,n])=>PERMETA.map(([p,l,mx])=>({c:k+'_'+p,k,p,n,l,mx:maxMeta(k,mx)})));
   form('Metas de treino',cs.map(x=>[x.c,x.l,me?.[x.k]?.[x.p]??'',{c:'q',im:'numeric'}]),f=>{
     const metas={};cs.forEach(x=>{const v=leMeta(f[x.c],x.mx);if(v)(metas[x.k]??={})[x.p]=v});
     perfil={...perfil,metas};F.updateDoc(refPerfil(),{metas}).catch(erroNuvem);render();toast('Metas salvas')},[],'Salvar',
@@ -811,9 +814,9 @@ function editaMetas(){
     fr.elements[k+'_semana'].closest('label').insertAdjacentHTML('beforebegin',`<h3>${n}</h3>`);
     cs.filter(x=>x.k===k).forEach(x=>fr.elements[x.c].setAttribute('aria-label',`${n}, ${x.l.toLowerCase()}`));
     const p=document.createElement('p');p.className='tip';p.setAttribute('aria-live','polite');fr.elements[k+'_ano'].closest('label').after(p);
-    return ()=>{const v=leMeta(fr.elements[k+'_semana'].value.trim(),7);p.textContent=v?`${v} por semana ${v===1?'dá':'dão'} cerca de ${Math.round(v*52/12)} por mês e ${v*52} por ano.`:''}});
+    return ()=>{const v=leMeta(fr.elements[k+'_semana'].value.trim(),maxMeta(k,7));p.textContent=v?`${v} por semana ${v===1?'dá':'dão'} cerca de ${Math.round(v*52/12)} por mês e ${v*52} por ano.`:''}});
   const mostra=()=>dica.forEach(f=>f());fr.addEventListener('input',mostra);mostra();
-  fr.querySelector('.f').insertAdjacentHTML('afterend','<p class="tip" style="margin-top:12px">Preencha só as que quiser. Um dia conta uma vez para musculação e uma vez para cardio, mesmo com mais de um registro.</p>');
+  fr.querySelector('.f').insertAdjacentHTML('afterend','<p class="tip" style="margin-top:12px">Preencha só as que quiser. Musculação conta uma vez por dia. Cada cardio conta, de qualquer tipo, mesmo dois no mesmo dia.</p>');
 }
 /* limites do período. Sem calendário, começa no primeiro lançamento, com no mínimo 6 semanas, e vai até o fim desta semana */
 function limites(lista){

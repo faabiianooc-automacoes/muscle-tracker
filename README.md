@@ -47,7 +47,7 @@ A aba Registro abre com o dia de hoje: os exercícios da ficha, com o que já fo
 
 ## Metas de treino
 
-O quadro no alto de Evolução, Treinos, mostra quantos treinos a pessoa fez e quantos quer fazer na semana (segunda a domingo), no mês e no ano, separados em musculação e cardio. Cada meta é opcional. Um dia conta uma vez por tipo, com registro manual, do Garmin ou os dois. As metas ficam em `usuarios/{uid}`, no campo `metas`, que o treinador não vê. Testes: `node --test scripts/metas.test.mjs`
+O quadro no alto de Evolução, Treinos, mostra quantos treinos a pessoa fez e quantos quer fazer na semana (segunda a domingo), no mês e no ano, separados em musculação e cardio. Cada meta é opcional. Musculação conta uma vez por dia, com registro manual, do Garmin ou os dois. Cardio conta cada registro, de qualquer tipo, mesmo dois no mesmo dia; só ioga, pilates, respiração, meditação e mobilidade ficam de fora. As metas ficam em `usuarios/{uid}`, no campo `metas`, que o treinador não vê. Testes: `node --test scripts/metas.test.mjs`
 
 ## Peso e medidas
 
