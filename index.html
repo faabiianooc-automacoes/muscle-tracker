@@ -109,6 +109,9 @@ dialog h2{font-size:1.25rem;margin-bottom:14px}
 #dt:focus{outline:none}
 input,select,textarea{width:100%;min-width:0;min-height:46px;border:1px solid var(--edge);border-radius:9px;background:var(--field);padding:9px 11px;font-size:16px;font-weight:400}
 textarea{resize:vertical;min-height:96px}
+.metas{margin:4px 0 14px}.metas h4{display:flex;align-items:center;gap:7px;margin:12px 0 0;font-size:.95rem}.metas dl{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:6px 0 0}.metas dl>div{min-width:0}.metas dt{font-size:.84rem;color:var(--mut)}.metas dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}.metas dd small{display:block}
+.barra{display:block;height:6px;border-radius:3px;background:var(--line);margin:5px 0 3px;overflow:hidden}.barra b{display:block;height:100%;border-radius:3px;background:var(--forca)}.barra.cardio b{background:var(--corrida)}
+.f h3,.f .tip{grid-column:span 6;margin:0}.f h3:not(:first-child){margin-top:10px}.f .tip:empty{display:none}
 .jatem{background:var(--soft);border-radius:10px;padding:10px 12px;margin-top:14px;font-size:.92rem}
 .foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 .foot .p{flex:1}
@@ -766,16 +769,52 @@ const comSono=()=>comCorpo()&&(S.sono.length>0||souDono());
 const abasEvo=()=>`<div class="top"><h2>Evolução</h2></div>${comCorpo()?`<div class="seg${comSono()?' tres':''}" role="group" aria-label="O que ver">${[['treinos','Treinos'],['corpo','Corpo'],...(comSono()?[['sono','Sono']]:[])].map(x=>`<button data-a="evov" data-v="${x[0]}" aria-pressed="${evoV===x[0]}">${x[1]}</button>`).join('')}</div>`:''}`;
 const botaoPer=()=>`<button class="perb" id="per" data-a="per" aria-label="Período: ${textoPer()}. Mudar"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="13" rx="2"/><path d="M2.5 8h15M6.5 2v3.5M13.5 2v3.5"/></svg>${textoPer()}</button>`;
 const topoEvo=(filtros='')=>{const tp=tiposEvo(),todos=!tp.some(t=>evoT.includes(t.id));
-  return `${abasEvo()}<div class="chips" role="group" aria-label="Tipos de treino">${tp.length>1?`<button data-a="evot" data-v="" aria-pressed="${todos}">Todos</button>`:''}${tp.map(t=>`<button data-a="evot" data-v="${esc(t.id)}" aria-pressed="${tp.length===1||evoT.includes(t.id)}"><i style="background:${t.cor}"></i>${esc(t.nome)}</button>`).join('')}</div>
+  return `${abasEvo()}${vMetas()}<div class="chips" role="group" aria-label="Tipos de treino">${tp.length>1?`<button data-a="evot" data-v="" aria-pressed="${todos}">Todos</button>`:''}${tp.map(t=>`<button data-a="evot" data-v="${esc(t.id)}" aria-pressed="${tp.length===1||evoT.includes(t.id)}"><i style="background:${t.cor}"></i>${esc(t.nome)}</button>`).join('')}</div>
   <div class="filtros">${botaoPer()}${filtros}</div>`};
 function vEvolucao(){
   desenha=[];if(evoV==='corpo'&&comCorpo())return vEvoCorpo();if(evoV==='sono'&&comSono())return vEvoSono();
   const tp=tiposEvo(),l=marcados(tp);
-  if(!tp.length)return abasEvo()+'<p class="empty">Registre uma carga ou um cardio e a sua evolução aparece aqui.</p>';
+  if(!tp.length)return abasEvo()+vMetas()+'<p class="empty">Registre uma carga ou um cardio e a sua evolução aparece aqui.</p>';
   return l.length===1&&l[0].id==='corrida'?vEvoCorrida():l.length===1&&l[0].id==='forca'&&S.registros.length?vEvoTreino():vEvoTipos(l);
 }
 const somaDias=(iso,n)=>{const d=new Date(iso+'T12:00');d.setDate(d.getDate()+n);return [d.getFullYear(),doisD(d.getMonth()+1),doisD(d.getDate())].join('-')};
 const segundaDe=iso=>somaDias(iso,-DIAS.indexOf(diaDe(iso)));
+/* ---------- metas ----------
+   Quantos treinos a pessoa quer fazer por semana, mês e ano, separados em musculação e cardio. Ficam no perfil (metas), que só ela lê.
+   Como no resumo da semana, um dia conta uma vez por tipo: a carga anotada e a sessão do Garmin são o mesmo treino.
+   Os períodos são os do calendário: semana de segunda a domingo, mês e ano. */
+const PERMETA=[['semana','Por semana',7],['mes','Por mês',31],['ano','Por ano',366]], TIPOMETA=[['forca','Musculação'],['cardio','Cardio']];
+/* datas: {forca:[...], cardio:[...]}. Devolve, por tipo e período, {feitos, meta, falta}; sem meta, meta e falta são null */
+function contaMetas(datas,metas,h){
+  const seg_=segundaDe(h),dentro={semana:d=>d>=seg_&&d<=somaDias(seg_,6),mes:d=>d.slice(0,7)===h.slice(0,7),ano:d=>d.slice(0,4)===h.slice(0,4)};
+  return Object.fromEntries(TIPOMETA.map(([k])=>{const dias=[...new Set(datas[k])];
+    return [k,Object.fromEntries(PERMETA.map(([p])=>{const feitos=dias.filter(dentro[p]).length,meta=metas?.[k]?.[p]||null;return [p,{feitos,meta,falta:meta&&Math.max(0,meta-feitos)}]}))]}));
+}
+/* lê "4"; vazio é null; fora de 1 a mx, NaN */
+const leMeta=(t,mx)=>!t?null:/^\d+$/.test(t)&&+t>=1&&+t<=mx?+t:NaN;
+function vMetas(){
+  if(alvo||legado||!perfil)return '';
+  const me=perfil.metas,tem=TIPOMETA.some(([k])=>PERMETA.some(([p])=>me?.[k]?.[p])),h=hoje(),mes=MESES[+h.slice(5,7)-1];
+  if(!tem)return `<section class="card metas"><h3>Metas de treino</h3><p class="tip">Escolha quantos treinos de musculação e de cardio quer fazer por semana, mês e ano, e acompanhe aqui.</p><div class="act"><button data-a="emetas">Definir metas</button></div></section>`;
+  const c=contaMetas({forca:[...S.registros,...S.forcas].map(x=>x.data),cardio:[...S.corridas,...S.atividades.filter(ehCardio)].map(x=>x.data)},me,h);
+  const nomes={semana:'Semana',mes:mes[0].toUpperCase()+mes.slice(1),ano:h.slice(0,4)};
+  return `<section class="card metas"><div class="log"><h3>Metas de treino</h3><button class="t" data-a="emetas" aria-label="Editar metas de treino">Editar</button></div>${TIPOMETA.filter(([k])=>PERMETA.some(([p])=>me[k]?.[p])).map(([k,n])=>`<h4>${marcaS(k==='cardio'?'corrida':k)}${n}</h4><dl>${PERMETA.map(([p])=>{const {feitos,meta,falta}=c[k][p];
+    return `<div><dt>${nomes[p]}</dt><dd>${meta?`${feitos} de ${meta}<i class="barra ${k}" aria-hidden="true"><b style="width:${Math.min(100,feitos/meta*100)}%"></b></i><small>${falta?(falta===1?'falta ':'faltam ')+falta:'meta batida'}</small>`:`${feitos}<small>sem meta</small>`}</dd></div>`}).join('')}</dl>`).join('')}</section>`;
+}
+function editaMetas(){
+  const me=perfil.metas,cs=TIPOMETA.flatMap(([k,n])=>PERMETA.map(([p,l,mx])=>({c:k+'_'+p,k,p,n,l,mx})));
+  form('Metas de treino',cs.map(x=>[x.c,x.l,me?.[x.k]?.[x.p]??'',{c:'q',im:'numeric'}]),f=>{
+    const metas={};cs.forEach(x=>{const v=leMeta(f[x.c],x.mx);if(v)(metas[x.k]??={})[x.p]=v});
+    perfil={...perfil,metas};F.updateDoc(refPerfil(),{metas}).catch(erroNuvem);render();toast('Metas salvas')},[],'Salvar',
+   f=>{const x=cs.find(x=>Number.isNaN(leMeta(f[x.c],x.mx)));if(x)return [x.c,`Escreva um número de 1 a ${x.mx}, ou deixe em branco`]});
+  const fr=$('#dlg form'),dica=TIPOMETA.map(([k,n])=>{
+    fr.elements[k+'_semana'].closest('label').insertAdjacentHTML('beforebegin',`<h3>${n}</h3>`);
+    cs.filter(x=>x.k===k).forEach(x=>fr.elements[x.c].setAttribute('aria-label',`${n}, ${x.l.toLowerCase()}`));
+    const p=document.createElement('p');p.className='tip';p.setAttribute('aria-live','polite');fr.elements[k+'_ano'].closest('label').after(p);
+    return ()=>{const v=leMeta(fr.elements[k+'_semana'].value.trim(),7);p.textContent=v?`${v} por semana ${v===1?'dá':'dão'} cerca de ${Math.round(v*52/12)} por mês e ${v*52} por ano.`:''}});
+  const mostra=()=>dica.forEach(f=>f());fr.addEventListener('input',mostra);mostra();
+  fr.querySelector('.f').insertAdjacentHTML('afterend','<p class="tip" style="margin-top:12px">Preencha só as que quiser. Um dia conta uma vez para musculação e uma vez para cardio, mesmo com mais de um registro.</p>');
+}
 /* limites do período. Sem calendário, começa no primeiro lançamento, com no mínimo 6 semanas, e vai até o fim desta semana */
 function limites(lista){
   if(evoP.de)return {ini:evoP.de,fim:evoP.ate};
@@ -1519,9 +1558,12 @@ function escutaConta(){
   let ligou=false;
   contaOuve_=[F.onSnapshot(refPerfil(),{includeMetadataChanges:true},s=>{
     /* como na ficha, um perfil já lido não some por uma resposta atrasada do servidor */
+    const metas=est(perfil?.metas??null);
     if(s.exists()){perfilVelho=s.data();perfil=perfilVelho.consentimento?.versao>=CONSENTE?perfilVelho:null}perfilOk=perfilOk||!s.metadata.fromCache;
     if(perfil&&!ligou){ligou=true;contaOuve_.push(de('treinador','t'),de('aluno','a'))}
     chegou();if(pronto)poeNav();
+    /* metas mudadas em outro aparelho, ou recusadas pela nuvem */
+    if(pronto&&aba==='evolucao'&&metas!==est(perfil?.metas??null)&&!$('#dlg').open)render();
   },e=>{if(e.code==='permission-denied'){legado=perfilOk=true;chegou()}else console.warn(e)})];
 }
 /* Uso do piloto: só as datas em que a pessoa abriu o app e em que registrou algo. */
@@ -1531,9 +1573,9 @@ function marcaUso(tipo){
   F.setDoc(F.doc(db,'uso',conta.uid),{criado:perfil.criado,papel:perfil.treinador?'treinador':'aluno',[tipo]:F.arrayUnion(hoje())},{merge:true}).catch(e=>console.warn(e));
 }
 const EDUCATIVO='O app ajuda a organizar e registrar o treino. Ele não avalia você, não prescreve treino e não substitui um profissional de educação física com registro no CREF.';
-const PRIVACIDADE=`<ul><li><b>O que é guardado:</b> seu nome, sua ficha, cargas, corridas, observações e, se houver, peso, % de gordura, taxa basal, medidas do corpo, sono, frequência cardíaca e outras atividades.</li>
+const PRIVACIDADE=`<ul><li><b>O que é guardado:</b> seu nome, sua ficha, suas metas, cargas, corridas, observações e, se houver, peso, % de gordura, taxa basal, medidas do corpo, sono, frequência cardíaca e outras atividades.</li>
   <li><b>Para quê:</b> mostrar seu treino, sua evolução e os avisos de carga e de recuperação. Os dados não são vendidos nem usados em anúncios.</li>
-  <li><b>Quem vê:</b> você e, só se aceitar um vínculo, o seu treinador. Ele vê a ficha e os registros de treino e pode mudar a ficha. Peso, % de gordura, taxa basal, medidas do corpo e sono ele não vê. O vínculo pode ser desfeito a qualquer momento.</li>
+  <li><b>Quem vê:</b> você e, só se aceitar um vínculo, o seu treinador. Ele vê a ficha e os registros de treino e pode mudar a ficha. Peso, % de gordura, taxa basal, medidas do corpo, sono e metas ele não vê. O vínculo pode ser desfeito a qualquer momento.</li>
   <li><b>Medida de uso:</b> as datas em que você abriu o app e registrou um treino, para saber se o app é útil.</li>
   <li><b>Onde:</b> no Firebase, do Google. O responsável pelo app administra o banco de dados.</li>
   <li><b>Seus direitos:</b> em Opções, Conta e privacidade, você baixa tudo ou exclui a conta e os dados. Outros pedidos: fale com quem convidou você para o app.</li></ul>`;
@@ -1555,7 +1597,7 @@ function telaCadastro(){
   $('#cad').onsubmit=ev=>{ev.preventDefault();const v=new FormData(ev.target),nome=v.get('nome').trim();
     if(!nome){ev.target.elements.nome.focus();return}
     tela('Preparando sua conta','Só um instante.');
-    F.setDoc(refPerfil(),{nome,treinador:v.get('papel')==='treinador',consentimento:{versao:CONSENTE,em:hoje()},criado:v0?.criado||hoje()})
+    F.setDoc(refPerfil(),{nome,treinador:v.get('papel')==='treinador',consentimento:{versao:CONSENTE,em:hoje()},criado:v0?.criado||hoje(),...(v0?.metas?{metas:v0.metas}:{})})
       .catch(e=>{console.error(e);tela('Não foi possível criar a conta','Verifique a internet e tente de novo.','<button class="p" data-a="recarrega">Tentar de novo</button>',1)})};
 }
 /* ---------- modelos de ficha ----------
@@ -1986,8 +2028,9 @@ const acoes={
     [...document.querySelectorAll('.chips button')].find(b=>b.dataset.v===v)?.focus({preventScroll:true})},per:escolhePeriodo,reg:v=>{const e=S.exercicios.find(x=>x.id===v);editaReg(null,{...e,nome:nomeHoje(e)})},troca:editaTroca,egui:editaGuia,gsync:sincGarmin,menu,
   fecha:()=>$('#dlg').close(),maissono:()=>{const n=verSono;verSono+=60;render();document.querySelectorAll('#m tbody tr')[n]?.scrollIntoView({block:'center'})},maisreg:()=>{const n=verReg;verReg+=30;render();document.querySelectorAll('#m .date~.linhas button')[n]?.focus({preventScroll:true})},
   xls:()=>{$('#dlg').close();excel()},
-  bkp:()=>{$('#dlg').close();baixa(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),`backup-treino-${hoje()}.json`)},
+  bkp:()=>{$('#dlg').close();baixa(new Blob([JSON.stringify(perfil?.metas?{...S,metas:perfil.metas}:S,null,1)],{type:'application/json'}),`backup-treino-${hoje()}.json`)},
   rest:()=>{$('#dlg').close();$('#file').click()},
+  emetas:editaMetas,
   etit:()=>form('Editar título',[['titulo','Título',S.titulo,{req:1}],['subtitulo','Descrição',S.subtitulo,{t:'area'}]],n=>muda(()=>Object.assign(S,n),'Título salvo')),
   orig:()=>{$('#dlg').close();muda(()=>{S={...copia(PADRAO),registros:S.registros,corridas:S.corridas,forcas:S.forcas,atividades:S.atividades,medidas:S.medidas,sono:S.sono}},'Ficha original de volta; registros mantidos',1)}
 };

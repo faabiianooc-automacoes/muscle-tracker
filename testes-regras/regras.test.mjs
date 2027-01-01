@@ -2,7 +2,7 @@
 import test, { before, after, beforeEach } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, deleteDoc, writeBatch, collection, getDocs, query, where, Timestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, collection, getDocs, query, where, Timestamp } from 'firebase/firestore';
 
 let env;
 const de = uid => env.authenticatedContext(uid).firestore();
@@ -34,6 +34,14 @@ test('cada pessoa grava e lê só o que é dela', async () => {
     await assertFails(getDocs(collection(db, 'usuarios')));
     await assertFails(getDoc(doc(db, 'uso/ana')));
   }
+});
+test('metas: só a própria pessoa grava, dentro dos limites', async () => {
+  const ana = de('ana'), ref = doc(ana, 'usuarios/ana'), grava = metas => updateDoc(ref, { metas });
+  await assertSucceeds(setDoc(ref, { nome: 'Ana', treinador: false, consentimento: { versao: 1 }, criado: '2026-12-30' }));
+  for (const m of [{ forca: { semana: 4, mes: 16, ano: 200 }, cardio: { semana: 3 } }, { cardio: { ano: 366 } }, {}]) await assertSucceeds(grava(m));
+  await assertSucceeds(updateDoc(ref, { nome: 'Ana Maria' }));
+  for (const m of [{ forca: { semana: 8 } }, { forca: { mes: 0 } }, { cardio: { ano: 367 } }, { cardio: { semana: 2.5 } }, { cardio: { semana: '3' } }, { cardio: { dia: 1 } }, { ioga: { semana: 1 } }, { forca: 3 }, 'x']) await assertFails(grava(m));
+  await assertFails(updateDoc(doc(de('beto'), 'usuarios/ana'), { metas: {} }));
 });
 test('formatos que quebrariam a tela são recusados', async () => {
   const ana = de('ana');

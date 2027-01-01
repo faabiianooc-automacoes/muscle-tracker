@@ -45,6 +45,10 @@ A semana leve vem sempre antes e nada a contradiz. Quando a análise segura a ca
 
 A aba Registro abre com o dia de hoje: os exercícios da ficha, com o que já foi anotado e o que falta, e depois cardio, peso e medidas. Abaixo ficam os dias anteriores, e tocar numa linha abre a correção. O treinador que abre a ficha de um aluno vê só o histórico.
 
+## Metas de treino
+
+O quadro no alto de Evolução, Treinos, mostra quantos treinos a pessoa fez e quantos quer fazer na semana (segunda a domingo), no mês e no ano, separados em musculação e cardio. Cada meta é opcional. Um dia conta uma vez por tipo, com registro manual, do Garmin ou os dois. As metas ficam em `usuarios/{uid}`, no campo `metas`, que o treinador não vê. Testes: `node --test scripts/metas.test.mjs`
+
 ## Peso e medidas
 
 Peso, % de gordura e taxa basal (Peso) e as medidas com fita, em cm, de cintura, peito, braço, coxa e quadril (Medidas) são registrados em Registro ou em Evolução, Corpo. Cada dia guarda um registro, com os dois grupos juntos, e basta preencher um campo. Ficam em `usuarios/{uid}/medidas`, que só a própria pessoa lê: o treinador vinculado não vê. Testes: `node --test scripts/medidas.test.mjs`
