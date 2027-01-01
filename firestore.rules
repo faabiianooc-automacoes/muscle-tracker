@@ -13,9 +13,14 @@ service cloud.firestore {
     function data(v) { return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
 
     match /usuarios/{uid} {
+      /* metas de treino: quantos treinos por semana, mês e ano. Musculação (forca) conta uma vez por dia; cardio, até três (v) */
+      function ate(m, k, mx) { return !(k in m) || (m[k] is int && m[k] >= 1 && m[k] <= mx); }
+      function metaOk(m, v) { return m is map && m.keys().hasOnly(['semana', 'mes', 'ano']) && ate(m, 'semana', 7 * v) && ate(m, 'mes', 31 * v) && ate(m, 'ano', 366 * v); }
+      function metasOk(m) { return m is map && m.keys().hasOnly(['forca', 'cardio']) && metaOk(m.get('forca', {}), 1) && metaOk(m.get('cardio', {}), 3); }
       allow get, delete: if dono(uid);
       allow create, update: if dono(uid)
-        && request.resource.data.keys().hasOnly(['nome', 'treinador', 'consentimento', 'criado'])
+        && request.resource.data.keys().hasOnly(['nome', 'treinador', 'consentimento', 'criado', 'metas'])
+        && metasOk(request.resource.data.get('metas', {}))
         && texto(request.resource.data.nome, 60) && request.resource.data.nome.size() > 0
         && request.resource.data.treinador is bool
         && request.resource.data.consentimento is map;

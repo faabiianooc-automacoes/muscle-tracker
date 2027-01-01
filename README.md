@@ -45,6 +45,10 @@ A semana leve vem sempre antes e nada a contradiz. Quando a análise segura a ca
 
 A aba Registro abre com o dia de hoje: os exercícios da ficha, com o que já foi anotado e o que falta, e depois cardio, peso e medidas. Abaixo ficam os dias anteriores, e tocar numa linha abre a correção. O treinador que abre a ficha de um aluno vê só o histórico.
 
+## Metas de treino
+
+O quadro no alto de Evolução, Treinos, mostra quantos treinos a pessoa fez e quantos quer fazer na semana (segunda a domingo), no mês e no ano, separados em musculação e cardio. Cada meta é opcional. Musculação conta uma vez por dia, com registro manual, do Garmin ou os dois. Cardio conta cada registro, de qualquer tipo, mesmo dois no mesmo dia; só ioga, pilates, respiração, meditação e mobilidade ficam de fora. As metas ficam em `usuarios/{uid}`, no campo `metas`, que o treinador não vê. Testes: `node --test scripts/metas.test.mjs`
+
 ## Peso e medidas
 
 Peso, % de gordura e taxa basal (Peso) e as medidas com fita, em cm, de cintura, peito, braço, coxa e quadril (Medidas) são registrados em Registro ou em Evolução, Corpo. Cada dia guarda um registro, com os dois grupos juntos, e basta preencher um campo. Ficam em `usuarios/{uid}/medidas`, que só a própria pessoa lê: o treinador vinculado não vê. Testes: `node --test scripts/medidas.test.mjs`
@@ -68,7 +72,7 @@ Segredos do repositório, em Settings, Secrets and variables, Actions:
 - Para rodar na hora, ou buscar desde outra data: Actions, Sincronizar Garmin, Run workflow.
 - Pelo app: Registro, Sincronizar Garmin. Na primeira vez em cada aparelho, o app pede um token do GitHub restrito a este repositório, só com a permissão Actions (leitura e escrita). Ele fica no aparelho, não no código. Se perder o aparelho, apague o token em [Personal access tokens](https://github.com/settings/personal-access-tokens).
 - Uma atividade apagada no app não volta, e as editadas não são sobrescritas.
-- Um cardio digitado à mão impede a cópia do equivalente do Garmin: mesmo tipo e dia, com distância até 10% diferente ou, sem distância em um dos dois, tempo até 20% diferente.
+- Um cardio digitado à mão impede a cópia do equivalente do Garmin: mesmo tipo e dia, com distância até 10% diferente ou, sem distância em um dos dois, tempo até 20% diferente. Se o do Garmin chegou antes, o app avisa ao salvar o digitado, e a pessoa decide. A regra está nos dois arquivos, e `node --test scripts/cardio-repetido.test.mjs` confere se continuam iguais.
 - O GitHub desativa workflows agendados de repositórios públicos depois de 60 dias sem atividade no repositório. Se isso acontecer, reative em Actions.
 
 Testes: `node --test scripts/garmin-sync.test.mjs`
